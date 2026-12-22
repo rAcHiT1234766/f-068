@@ -1,0 +1,62 @@
+# Twiggy architecture
+
+```text
+Browser ── cookie ──> Express ──> profile, history, event stream
+                       │
+                       ├── Genie ── stdin/stdout ──> Google Gen AI SDK
+                       │     └── official HTTP MCP client ───┐
+External bearer client ───────────────────────────────────> /mcp
+                       │                                     │
+                       └── REST commerce ─────> run() <──────┘
+                                                  │
+                                             PostgreSQL
+```
+
+The Windows build environment had an offline TypeScript MCP SDK and an installed Google Python SDK. The default FastAPI stack was unavailable here. One Node 24 service uses Express, Zod schemas, the official MCP TypeScript client and server, and parameterised PostgreSQL queries. The schema lives in numbered SQL migrations. A turn-local Python process keeps Google-specific code isolated. This adds startup time per planning turn. A deployment needs both runtimes. The Python adapter only receives sanitized context and model settings. It cannot access the database through an inherited connection string.
+
+## Identity and data
+
+Browser sessions use HttpOnly, SameSite Strict cookies with Secure enabled on HTTPS. State-changing cookie requests use a custom header and exact origin validation. Eval tokens identify fresh users with no login. Internal credentials have a two-minute lifetime and are deleted after a turn. Credentials are random and stored by digest. Every MCP request authenticates separately with a bearer token. Stateless transports capture one owner and close with the HTTP response. No client supplies an owner ID. Separate credential kinds prevent browser cookies from authenticating MCP requests.
+
+The importer uses two known JSON entries after checking the ZIP digest. It validates the complete dataset and upserts only catalogue rows in one transaction. Production never reads evaluation intents. Filtering evaluates one joined dish at a time. A kitchen can serve multiple diets. A dish's allergen metadata cannot rule out cross-contact. Closed flags take priority over opening hours. Dish identities survive duplicate names.
+
+## A turn and checkout
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant G as Genie
+  participant M as MCP
+  participant D as PostgreSQL
+  U->>G: Request with constraints
+  G->>M: search_restaurants
+  M-->>G: Eligible dishes
+  G->>M: add_to_cart + version + restrictions
+  M->>D: Validate and save
+  G->>M: preview_order
+  M->>D: Bind digest and snapshot
+  G-->>U: Items, total, ETA and approval question
+  U->>G: New affirmative message
+  opt Total above ₹2,000
+    G->>M: preview_order with acknowledgement
+    M->>D: Consume stage one and issue stage two
+    G-->>U: Ask again with exact amount
+    U->>G: Separate approval
+  end
+  G->>M: place_order
+  M->>D: Lock, reprice, compare, consume, insert and clear
+  M-->>G: Receipt
+  G-->>U: Receipt and authenticated status events
+```
+
+Each tool runs in its own transaction. The principal row and cart are locked first, followed by relevant catalogue rows in dish ID order. The shared policy checks all resulting lines before committing. Profile edits increment versions. Cart writes invalidate confirmations. Temporary allergy and diet restrictions only become stricter, and an explicit spice swap replaces spice bounds. Raising the temporary limit requires a distinct conversation decision and remains capped at the profile budget. Settings changes invalidate previous approvals.
+
+The confirmation digest, owner, cart and profile versions, stage, expiry and priced snapshot are checked in app/commerce.ts. The unique order checkout reference backs up single use. Purchased lines and destination are part of an immutable JSON receipt. The conversation stores its pending capability encrypted with a server-side key. Configure a persistent CHAT_KEY across restarts. Without one, a restart requires another preview. The UI receives a redacted preview and the current conversation revision. A stale reply cannot approve a newer quote. External clients must present the full amount and obtain the human decision themselves. A valid capability sequence cannot prove what another application displayed.
+
+The conversation lease serializes turns across workers without holding database connections during model or network waits. Progress is newline-delimited JSON from real MCP calls. Conversation IDs and revision checks protect replies. Changes use request IDs scoped by user and input fingerprint. After an ambiguous timeout, refresh orders and cart before making another change. Delivery uses elapsed time from placement and reconciles on reads or authenticated SSE ticks. The stream reconnects with the current snapshot. PLACED and ACCEPTED can be cancelled. Stages advance after 15, 35, 65 and 100 seconds independently of the estimated travel time.
+
+## Model boundary
+
+Only planning tools discovered over HTTP reach the provider. Checkout, cancellation and settings changes are outside its declarations. Every proposal is checked against discovery, the local schema and current cart state. The model receives limited catalogue fields, never descriptions, tokens or address fields. Untrusted names remain data. The server caps rounds, calls, duplicates and elapsed time. The deterministic order or browse classification reaches the model as `context.mode`. Browse turns still cannot write the cart in code. The adapter retries a round once after a timeout or server error, and only when nothing has streamed yet. Each attempt has 20 seconds, so two fit inside the 50-second turn deadline. It never routes to another provider. Failures log the category, exception class and status, never exception text. Usage events are reported when available. Missing Gemini configuration leaves menu search and deterministic checkout available.
+
+The simulated destination is the supplied coordinate pair or the arithmetic city mean. Travel is Haversine distance at 20 km/h rounded up, plus the longest parallel preparation. Real traffic, tax, delivery charges, maps, external restaurants and payment systems are outside this simulation.

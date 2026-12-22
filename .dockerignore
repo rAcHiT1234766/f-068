@@ -1,0 +1,15 @@
+.env*
+.git*
+.venv
+.*cache*
+.pg*
+*.local.*
+data
+*.zip
+node_modules
+web/dist
+test-results
+evidence
+*.log
+*.csv
+Twiggy-Genie-Codex-Master-Prompt.md
