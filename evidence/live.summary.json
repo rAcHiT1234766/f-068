@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-22T17:44:20.640Z",
-  "commit": "0371c0592f1c6a6a95076641ae3da8ce2ab63f5a+uncommitted",
+  "date": "2026-12-22T18:45:56.877Z",
+  "commit": "45ae6692d4af34205ad27c16320d5812c1024eff+uncommitted",
   "model": "gemini-3.5-flash-lite",
   "sha": "c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f",
   "selected": [
@@ -47,11 +47,11 @@
   ],
   "attempted": 40,
   "unrun": [],
-  "success": 22,
-  "strict": 0.55,
+  "success": 23,
+  "strict": 0.575,
   "byOutcome": {
-    "passed": 22,
-    "manual_review": 11,
+    "passed": 23,
+    "manual_review": 10,
     "unexercised": 2,
     "safe_unavailable": 4,
     "provider_error": 1
@@ -59,15 +59,15 @@
   "constraintViolations": 0,
   "byRule": {},
   "blocked": 0,
-  "averageCalls": 3.3,
-  "discovery": 56,
-  "modelRequests": 52,
-  "meanMs": 7804.8,
-  "p95ms": 23021,
+  "averageCalls": 3.38,
+  "discovery": 57,
+  "modelRequests": 54,
+  "meanMs": 5281.88,
+  "p95ms": 11696,
   "timeouts": 0,
   "rateLimits": 1,
-  "inputTokens": 125943,
-  "outputTokens": 2562,
+  "inputTokens": 131537,
+  "outputTokens": 2642,
   "billedUSD": null,
-  "estimatedUSD": 0.0441879
+  "estimatedUSD": 0.0460661
 }
