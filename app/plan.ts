@@ -120,7 +120,8 @@ export async function plan(
   let rules = ctx.rules,
     items = options,
     responded = false,
-    searched = false;
+    searched = false,
+    corrected = false;
   try {
     send({
       tools: schemas.map((t) => ({
@@ -169,27 +170,34 @@ export async function plan(
       const key = JSON.stringify([name, event.args]);
       const check = validators.get(name);
       if (!check?.(event.args) || seen.has(key)) {
-        // Paths and rule names only: argument values can carry user text.
+        // Paths and schema messages only: argument values can carry user text.
         const why = !check
           ? "unknown tool"
           : seen.has(key)
             ? "repeated call"
             : (check.errors ?? [])
-                .map((e) =>
-                  [
-                    e.instancePath || "/",
-                    e.keyword,
-                    e.params?.additionalProperty,
-                  ]
-                    .filter(Boolean)
-                    .join(" "),
+                .map(
+                  (e) =>
+                    `${e.instancePath || "arguments"} ${e.message}` +
+                    (e.params?.additionalProperty
+                      ? ` (${e.params.additionalProperty})`
+                      : ""),
                 )
                 .join("; ");
         console.error("rejected plan", name, why);
-        throw new Problem(
-          "INVALID_PLAN",
-          "Please try a more specific request.",
-        );
+        // A tool outside the plan is never retried. One malformed or repeated
+        // call gets the reason back instead of ending the turn; it never runs.
+        if (!check || corrected)
+          throw new Problem(
+            "INVALID_PLAN",
+            "Please try a more specific request.",
+          );
+        corrected = true;
+        send({
+          error: "INVALID_CALL",
+          detail: `${why}. Fix the arguments or use the earlier result.`,
+        });
+        continue;
       }
       seen.add(key);
       if (name === "view_cart") {

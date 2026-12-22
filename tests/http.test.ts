@@ -209,6 +209,22 @@ test("ambiguous, browse, unsupported ingredient, decline and forged provider inv
   );
   assert.equal((await a.data("orders")).length, 0);
 });
+test("one malformed call is corrected, never executed; a second ends the turn", async () => {
+  const a = await fresh();
+  const fixed = await a.turn("bad args");
+  assert.equal(fixed.error, undefined);
+  assert.deepEqual(fixed.calls, [
+    "view_cart",
+    "search_restaurants",
+    "add_to_cart",
+    "preview_order",
+  ]);
+  const b = await fresh();
+  const stuck = await b.turn("bad args twice");
+  assert.equal(stuck.error, "INVALID_PLAN");
+  assert.deepEqual(stuck.calls, ["view_cart"]);
+  assert.equal((await b.data("cart")).total, 0);
+});
 test("a request without the word order still adds and previews (live case 2)", async () => {
   const a = await fresh();
   const result = await a.turn("get me a light lunch");

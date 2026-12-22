@@ -2,10 +2,12 @@ import { createInterface } from "node:readline";
 const send = (name: string, args: object) =>
   console.log(JSON.stringify({ name, args }));
 let step = 0,
-  browse = false;
+  browse = false,
+  message = "";
 for await (const row of createInterface({ input: process.stdin })) {
   const value = JSON.parse(row);
   if (step++ === 0) {
+    message = value.context.message;
     if (
       value.tools.some((t: { name: string }) =>
         ["place_order", "preview_order", "cancel_order"].includes(t.name),
@@ -19,7 +21,15 @@ for await (const row of createInterface({ input: process.stdin })) {
     // Like the live model, only list options unless the service marks an order turn.
     browse = value.context.mode !== "order";
     const dish = /^dish: (.+)$/.exec(value.context.message)?.[1];
-    send("search_restaurants", dish ? { query: dish } : {});
+    // An invented argument, like a live model inventing "servings".
+    if (message.startsWith("bad args"))
+      send("search_restaurants", { servings: 2 });
+    else send("search_restaurants", dish ? { query: dish } : {});
+  } else if (value.error) {
+    send(
+      "search_restaurants",
+      message === "bad args twice" ? { servings: 3 } : {},
+    );
   } else {
     if (
       JSON.stringify(value).includes("confirmation_id") ||

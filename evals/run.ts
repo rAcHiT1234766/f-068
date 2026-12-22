@@ -73,6 +73,13 @@ try {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
   }).trim();
+  // A report must not attribute results to a commit the code has moved past.
+  const dirty = execFileSync(
+    "git",
+    ["status", "--porcelain", "--", "app", "evals", "scripts", "migrations"],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+  ).trim();
+  if (dirty) commit += "+uncommitted";
 } catch {
   /* No initial commit. */
 }
