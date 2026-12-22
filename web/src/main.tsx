@@ -48,6 +48,7 @@ type Session = {
   messages: Message[];
   preview?: Preview;
   budgetQuestion?: string;
+  adjustQuestion?: string;
 };
 const source = (s: string) =>
   s === "city_estimate" ? "City estimate" : "Your coordinates";
@@ -540,6 +541,20 @@ function Genie({
                   onClick={() => turn("Yes")}
                 >
                   Approve new limit
+                </button>
+              </div>
+            )}
+            {session?.adjustQuestion && (
+              <div className="row">
+                <button disabled={loading} onClick={() => turn("No")}>
+                  Keep my limits
+                </button>
+                <button
+                  className="primary"
+                  disabled={loading}
+                  onClick={() => turn("Yes")}
+                >
+                  Allow this change
                 </button>
               </div>
             )}

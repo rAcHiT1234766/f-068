@@ -6,6 +6,7 @@ import { Problem } from "./db.ts";
 import { input, type Item, type Cart } from "./tools.ts";
 import { combine } from "./policy.ts";
 import { generic } from "./language.ts";
+import { propose, type Proposal } from "./adjust.ts";
 import type { Invoke, Emit } from "./turns.ts";
 import type { Limits, Profile } from "./validation.ts";
 
@@ -38,7 +39,12 @@ type Context = {
   signal: AbortSignal;
   browse: boolean;
 };
-type Outcome = { cart?: Cart; rules: Limits; items?: Item[] };
+type Outcome = {
+  cart?: Cart;
+  rules: Limits;
+  items?: Item[];
+  adjust?: Proposal;
+};
 function safe(i: Item) {
   return {
     dish_id: i.dish_id,
@@ -245,10 +251,23 @@ export async function plan(
         if (!items.length) {
           const reasons = result.blocked?.reasons ?? [];
           if (reasons.some((r) => relaxable.includes(r))) {
-            say(
-              result.message + " Would you like to change one of these limits?",
-            );
-            return { items, rules };
+            // Show one verified dish and the exact change it needs; apply nothing yet.
+            const adjust = await propose(invoke, name, a, rules, reasons, {
+              budget: ctx.profile.budget,
+              browse: ctx.browse,
+              version: ctx.cart.version,
+            });
+            if (adjust) {
+              say(result.message + " " + adjust.question);
+              return { items, rules, adjust };
+            }
+            if (!reasons.some((r) => unsafe.has(r))) {
+              say(
+                result.message +
+                  " Would you like to change one of these limits?",
+              );
+              return { items, rules };
+            }
           }
           // Safety blocks are never relaxed; offer verified safe dishes instead.
           const text = Boolean(a.query || a.restaurant_name);

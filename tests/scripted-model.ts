@@ -20,7 +20,7 @@ for await (const row of createInterface({ input: process.stdin })) {
     }
     // Like the live model, only list options unless the service marks an order turn.
     browse = value.context.mode !== "order";
-    const dish = /^dish: (.+)$/.exec(value.context.message)?.[1];
+    const dish = /^dish: ([^,]+)/.exec(value.context.message)?.[1];
     // An invented argument, like a live model inventing "servings".
     if (message.startsWith("bad args"))
       send("search_restaurants", { servings: 2 });

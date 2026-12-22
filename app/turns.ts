@@ -1,4 +1,5 @@
 import { usual } from "./history.ts";
+import type { Proposal } from "./adjust.ts";
 import {
   createCipheriv,
   createDecipheriv,
@@ -112,6 +113,7 @@ type State = {
     qty: number;
     version: number;
   };
+  adjust?: Proposal;
 };
 export type Invoke = <T extends Tool>(
   name: T,
@@ -144,30 +146,29 @@ function gate(row: { id: string; revision: number; state: State }) {
     messages: row.state.messages ?? [],
     preview: row.state.pending?.preview,
     budgetQuestion: row.state.budget?.question,
+    adjustQuestion: row.state.adjust?.question,
   };
 }
-async function grantLimit(
-  owner: string,
-  decision: NonNullable<State["budget"]>,
-) {
+// Loosens saved order limits only after an explicit approval of this exact change.
+async function loosen(owner: string, version: number, patch: Limits) {
   return tx(async (c) => {
     const {
       rows: [user],
     } = await c.query("SELECT profile FROM users WHERE id=$1 FOR UPDATE", [
       owner,
     ]);
-    if (decision.max > user.profile.budget)
+    if ((patch.max_total ?? 0) > user.profile.budget)
       throw new Problem("BUDGET_EXCEEDED", "Update your profile budget first.");
     const { rowCount } = await c.query(
-      "UPDATE carts SET restrictions=jsonb_set(restrictions,'{max_total}',to_jsonb($3::integer)),version=version+1 WHERE owner=$1 AND version=$2",
-      [owner, decision.version, decision.max],
+      "UPDATE carts SET restrictions=restrictions||$3::jsonb,version=version+1 WHERE owner=$1 AND version=$2",
+      [owner, version, JSON.stringify(patch)],
     );
     if (!rowCount) throw new Problem("CART_CHANGED", "Refresh and try again.");
     await c.query(
       "UPDATE confirmations SET consumed=$2 WHERE owner=$1 AND consumed IS NULL",
       [owner, clock.now()],
     );
-    return decision.version + 1;
+    return version + 1;
   });
 }
 export function conversationRoutes(app: Express, model?: StartModel) {
@@ -200,9 +201,10 @@ export function conversationRoutes(app: Express, model?: StartModel) {
         "Refresh the conversation and try again.",
       );
     const state: State = { messages: [], ...session.state };
-    const { pending, budget } = state;
+    const { pending, budget, adjust } = state;
     delete state.pending;
     delete state.budget;
+    delete state.adjust;
     const trace: Trace[] = [];
     const emit = eventWriter(res);
     const abort = new AbortController();
@@ -403,8 +405,40 @@ export function conversationRoutes(app: Express, model?: StartModel) {
             "STALE_REPLY",
             "Refresh the conversation to confirm the latest amount.",
           );
-        if (budget) {
-          const expected_version = await grantLimit(owner, budget);
+        if (adjust) {
+          const expected_version = Object.keys(adjust.patch).length
+            ? await loosen(owner, adjust.version, adjust.patch)
+            : adjust.version;
+          state.rules = { ...state.rules, ...adjust.patch };
+          if (adjust.browse) {
+            // Recompute with the agreed limit instead of reusing old results.
+            const found = await invoke("search_restaurants", {
+              ...adjust.search,
+              limit: 3,
+              order_constraints: state.rules,
+            });
+            state.options = reply.items = found.items;
+            emit("candidates", { items: found.items });
+            say(
+              found.items.length
+                ? "Here are the matches with that change."
+                : found.message,
+            );
+          } else
+            await review(
+              await invoke("add_to_cart", {
+                operation: "add",
+                dish_id: adjust.dish_id,
+                quantity: adjust.quantity,
+                expected_version,
+                request_id: randomUUID(),
+                order_constraints: state.rules,
+              }),
+            );
+        } else if (budget) {
+          const expected_version = await loosen(owner, budget.version, {
+            max_total: budget.max,
+          });
           state.rules = { ...state.rules, max_total: budget.max };
           await review(
             await invoke("add_to_cart", {
@@ -541,6 +575,10 @@ export function conversationRoutes(app: Express, model?: StartModel) {
             model,
           );
           state.rules = result.rules;
+          if (result.adjust) {
+            state.adjust = result.adjust;
+            emit("adjust_required", { question: result.adjust.question });
+          }
           if (result.items) {
             reply.items = result.items;
             state.options = result.items;

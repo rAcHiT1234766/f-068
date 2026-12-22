@@ -242,6 +242,59 @@ test("a meal word is searched again without it; a real dish name is not (live ca
   assert.match(missing.reply, /nothing on the \w+ menu matches/);
   assert.equal((await b.data("cart")).total, 0);
 });
+test("a late or costly dish is proposed with its exact difference and added only after yes", async () => {
+  const a = await fresh();
+  const late = await a.turn("dish: Masala Dosa, within 15 min");
+  assert.match(late.reply, /fastest 17/);
+  assert.match(
+    late.reply,
+    /Mysore Masala Dosa \(Special\) at Sweet Corner 85 arrives in 17 min, 2 min after your 15-minute limit, for ₹341\. Allow 17 minutes and add it\?/,
+  );
+  assert.equal(late.preview, undefined);
+  assert.equal((await a.data("cart")).total, 0);
+  assert.equal(
+    (await a.data("conversation")).adjustQuestion?.includes("17 minutes"),
+    true,
+  );
+  const yes = await a.turn("Yes");
+  assert.deepEqual(yes.calls, ["add_to_cart", "preview_order"]);
+  assert.equal(yes.preview.total, 341);
+  const cart = await a.data("cart");
+  assert.equal(cart.items[0].dish_id, "D2110");
+  assert.equal(cart.order_constraints.max_eta_minutes, 17);
+  assert.equal((await a.data("orders")).length, 0);
+
+  const b = await fresh();
+  const costly = await b.turn("dish: Masala Dosa, under 250");
+  assert.match(
+    costly.reply,
+    /costs ₹272, ₹23 over your ₹249 limit, and arrives in 19 min\. Raise this order’s limit to ₹280 and add it\?/,
+  );
+  assert.equal((await b.turn("No")).calls.length, 0);
+  assert.equal((await b.data("conversation")).adjustQuestion, undefined);
+  assert.match(
+    (await b.turn("Yes")).reply,
+    /What would you like me to confirm/,
+  );
+  assert.equal((await b.data("cart")).total, 0);
+  const again = await b.turn("dish: Masala Dosa, under 250");
+  assert.match(again.reply, /Raise this order’s limit to ₹280/);
+  const raised = await b.turn("Yes");
+  assert.equal(raised.preview.total, 272);
+  assert.equal((await b.data("cart")).order_constraints.max_total, 280);
+});
+test("the profile budget and safety blocks are never offered as a limit change", async () => {
+  const a = await fresh({ budget: 300 });
+  // The only match costs ₹343, above the ₹300 profile budget.
+  const over = await a.turn("dish: Mysore Masala Dosa (Large), under 250");
+  assert.match(over.reply, /cheapest ₹343/);
+  assert.doesNotMatch(over.reply, /Raise|Allow|Accept/);
+  assert.equal((await a.data("conversation")).adjustQuestion, undefined);
+  const b = await fresh();
+  const unsafe = await b.turn("dish: butter chicken, within 15 min");
+  assert.doesNotMatch(unsafe.reply, /Allow|Raise|Accept/);
+  assert.equal((await b.data("conversation")).adjustQuestion, undefined);
+});
 test("a request without the word order still adds and previews (live case 2)", async () => {
   const a = await fresh();
   const result = await a.turn("get me a light lunch");
