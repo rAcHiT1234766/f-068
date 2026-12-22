@@ -7,6 +7,7 @@ import { input, type Item, type Cart } from "./tools.ts";
 import { combine } from "./policy.ts";
 import { generic } from "./language.ts";
 import { propose, type Proposal } from "./adjust.ts";
+import { clockTime, meal, mealClock, named, rank } from "./meals.ts";
 import type { Invoke, Emit } from "./turns.ts";
 import type { Limits, Profile } from "./validation.ts";
 
@@ -226,9 +227,15 @@ export async function plan(
           },
           { diet: a.jain_friendly ? "jain" : a.veg_only ? "veg" : undefined },
         );
+        // An open-ended search fetches more eligible dishes so the meal time can order them.
+        const open = (x: typeof a) =>
+          name === "search_restaurants" &&
+          !x.query &&
+          !x.restaurant_name &&
+          !x.cuisine;
         let result = await invoke(name, {
           ...a,
-          limit: 3,
+          limit: open(a) ? 25 : 3,
           order_constraints: rules,
         });
         // A meal word such as "lunch" names no dish. When the text matched
@@ -242,11 +249,24 @@ export async function plan(
           a = { ...a, query: undefined };
           result = await invoke(name, {
             ...a,
-            limit: 3,
+            limit: 25,
             order_constraints: rules,
           });
         }
         items = result.items;
+        if (open(a) && items.length) {
+          const asked = named(ctx.message),
+            now = mealClock.now(),
+            when = asked ?? meal(now);
+          const ranked = rank(items, when);
+          if (ranked[0].dish_id !== items[0].dish_id)
+            say(
+              asked
+                ? `${when[0].toUpperCase() + when.slice(1)} dishes come first. `
+                : `It’s ${clockTime(now)} in ${ctx.profile.city}, so ${when} dishes come first. `,
+            );
+          items = ranked.slice(0, 3);
+        }
         searched = true;
         if (!items.length) {
           const reasons = result.blocked?.reasons ?? [];

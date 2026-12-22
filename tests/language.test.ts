@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { intent, extract, generic } from "../app/language.ts";
+import { clockTime, meal, named, rank } from "../app/meals.ts";
+import type { Item } from "../app/tools.ts";
 import { combine, effective, travel } from "../app/policy.ts";
 import { profile } from "../app/validation.ts";
 test("an edit or negative cannot approve an order", () => {
@@ -81,4 +83,36 @@ test("only meal and filler words make a query that names no dish", () => {
   assert.ok(!generic("jain lunch", "veg"), "veg does not cover jain");
   for (const q of ["paneer biryani", "lunch thali", "dosa", "पनीर lunch", ""])
     assert.ok(!generic(q), q);
+});
+test("meal times use India time, and ranking only reorders", () => {
+  const at = (utc: string) => new Date("2026-12-22T" + utc + ":00Z");
+  assert.equal(meal(at("03:00")), "breakfast");
+  assert.equal(meal(at("23:29")), "late night");
+  assert.equal(meal(at("23:30")), "breakfast");
+  assert.equal(meal(at("05:29")), "breakfast");
+  assert.equal(meal(at("05:30")), "lunch");
+  assert.equal(meal(at("10:00")), "snack");
+  assert.equal(meal(at("13:30")), "dinner");
+  assert.equal(meal(at("17:30")), "late night");
+  assert.equal(clockTime(at("14:45")), "8:15 pm");
+  assert.equal(clockTime(at("18:30")), "12:00 am");
+  assert.equal(clockTime(at("06:30")), "12:00 pm");
+  assert.equal(named("Kuch nashta bhejo"), "breakfast");
+  assert.equal(named("light dinner please"), "dinner");
+  assert.equal(named("something spicy"), undefined);
+  const dish = (dish_id: string, name: string) => ({ dish_id, name }) as Item;
+  const items = [
+    dish("D1", "Masala Dosa"),
+    dish("D2", "Kadai Paneer"),
+    dish("D3", "Dal Makhani"),
+  ];
+  assert.deepEqual(
+    rank(items, "dinner").map((i) => i.dish_id),
+    ["D2", "D3", "D1"],
+  );
+  assert.deepEqual(
+    rank(items, "breakfast").map((i) => i.dish_id),
+    ["D1", "D2", "D3"],
+  );
+  assert.equal(rank(items, "snack").length, 3);
 });

@@ -10,7 +10,8 @@ import { dataset } from "../scripts/data.ts";
 let server: Server,
   base: string,
   db: typeof import("../app/db.ts").db,
-  digest: typeof import("../app/db.ts").digest;
+  digest: typeof import("../app/db.ts").digest,
+  meals: typeof import("../app/meals.ts");
 const owners: string[] = [];
 before(async () => {
   if (
@@ -28,6 +29,9 @@ before(async () => {
   const api = await import("../app/db.ts");
   db = api.db;
   digest = api.digest;
+  // 8:30 am in India keeps the reference dosa first. Tests needing another hour set it.
+  meals = await import("../app/meals.ts");
+  meals.mealClock.now = () => new Date("2026-12-22T03:00:00Z");
   await (
     await import("../scripts/seed.ts")
   ).seed(await dataset(["restaurants", "dishes"]));
@@ -294,6 +298,34 @@ test("the profile budget and safety blocks are never offered as a limit change",
   const unsafe = await b.turn("dish: butter chicken, within 15 min");
   assert.doesNotMatch(unsafe.reply, /Allow|Raise|Accept/);
   assert.equal((await b.data("conversation")).adjustQuestion, undefined);
+});
+test("open-ended picks follow the meal time in India; a named meal wins", async () => {
+  const morning = meals.mealClock.now;
+  const request = "Order something spicy under ₹300 in 30 minutes";
+  try {
+    meals.mealClock.now = () => new Date("2026-12-22T14:45:00Z");
+    const night = await (await fresh()).turn(request);
+    assert.match(
+      night.reply,
+      /^It’s 8:15 pm in Bengaluru, so dinner dishes come first\. /,
+    );
+    assert.equal(night.preview.items[0].dish_id, "D1815");
+    assert.equal(night.preview.items[0].name, "Kadai Paneer (Regular)");
+    assert.equal(night.preview.total, 272);
+
+    meals.mealClock.now = morning;
+    const breakfast = await (await fresh()).turn(request);
+    assert.doesNotMatch(breakfast.reply, /come first/);
+    assert.equal(breakfast.preview.items[0].dish_id, "D2114");
+
+    const dinner = await (
+      await fresh()
+    ).turn("Order something spicy for dinner under ₹300 in 30 minutes");
+    assert.match(dinner.reply, /^Dinner dishes come first\. /);
+    assert.equal(dinner.preview.items[0].dish_id, "D1815");
+  } finally {
+    meals.mealClock.now = morning;
+  }
 });
 test("a request without the word order still adds and previews (live case 2)", async () => {
   const a = await fresh();
