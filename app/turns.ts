@@ -26,7 +26,7 @@ import {
   type Limits,
   type Profile,
 } from "./validation.ts";
-import { intent, extract } from "./language.ts";
+import { intent, extract, hinglish } from "./language.ts";
 import { combine } from "./policy.ts";
 import { plan, type StartModel } from "./plan.ts";
 
@@ -115,6 +115,14 @@ type State = {
   };
   adjust?: Proposal;
 };
+// The same amount and stage as the service question, in Hinglish.
+function hindiQuestion(p: { stage: number; total: number }) {
+  return p.stage === 2
+    ? `₹${p.total} ka order place karne ke liye dobara confirm karein?`
+    : p.total > 2000
+      ? `₹${p.total} ke order ke liye final confirmation par chalein?`
+      : `₹${p.total} ka yeh order place karun?`;
+}
 export type Invoke = <T extends Tool>(
   name: T,
   args: Record<string, unknown>,
@@ -279,6 +287,9 @@ export function conversationRoutes(app: Express, model?: StartModel) {
           emit("tool_finished", entry);
         }
       };
+      // Fixed replies follow the user into Hinglish; the approval gate is unchanged.
+      const hi = hinglish(message);
+      const tr = (english: string, hindi: string) => (hi ? hindi : english);
       async function present(preview: Result<"preview_order">) {
         const { confirmation_id, ...safe } = preview;
         state.pending = {
@@ -286,7 +297,7 @@ export function conversationRoutes(app: Express, model?: StartModel) {
           preview: safe,
         };
         emit("preview_ready", { preview: safe });
-        say(preview.question);
+        say(hi ? hindiQuestion(preview) : preview.question);
       }
       async function review(cart: Cart) {
         if (cart.items.length)
@@ -296,7 +307,7 @@ export function conversationRoutes(app: Express, model?: StartModel) {
         else {
           state.rules = {};
           state.options = [];
-          say("Your cart is empty.");
+          say(tr("Your cart is empty.", "Aapka cart khali hai."));
         }
       }
       const kind = intent(message);
@@ -307,12 +318,10 @@ export function conversationRoutes(app: Express, model?: StartModel) {
         const projected = cart.total + (qty - item.quantity) * item.unit_price;
         if (projected > cart.budget && projected <= p.budget) {
           const max = Math.min(Math.ceil(projected / 10) * 10, p.budget);
-          const question =
-            "That would cost ₹" +
-            projected +
-            ". Raise this order’s limit to ₹" +
-            max +
-            "?";
+          const question = tr(
+            `That would cost ₹${projected}. Raise this order’s limit to ₹${max}?`,
+            `Iska total ₹${projected} hoga. Is order ki limit ₹${max} kar dun?`,
+          );
           state.budget = { id, qty, max, question, version: cart.version };
           say(question);
           emit("budget_required", { question });
@@ -356,7 +365,7 @@ export function conversationRoutes(app: Express, model?: StartModel) {
           request_id: randomUUID(),
         });
         emit("order_updated", { order });
-        say("Your order was cancelled.");
+        say(tr("Your order was cancelled.", "Aapka order cancel ho gaya."));
       } else if (control?.action === "cart") {
         const { operation, dish_id, quantity, expected_version } = control;
         const params = { operation, dish_id, quantity, expected_version };
@@ -398,7 +407,12 @@ export function conversationRoutes(app: Express, model?: StartModel) {
           }),
         );
       } else if (kind === "decline") {
-        say("I’ve stopped here. Your cart is unchanged.");
+        say(
+          tr(
+            "I’ve stopped here. Your cart is unchanged.",
+            "Theek hai, maine yahin rok diya. Aapka cart waisa hi hai.",
+          ),
+        );
       } else if (kind === "approve") {
         if (revision === undefined || !conversation_id)
           throw new Problem(
@@ -466,18 +480,28 @@ export function conversationRoutes(app: Express, model?: StartModel) {
             emit("order_placed", { order });
             state.rules = {};
             state.options = [];
+            const number = order.order_id.slice(0, 8);
             say(
-              "Order #" +
-                order.order_id.slice(0, 8) +
-                " placed for ₹" +
-                order.total +
-                ".",
+              tr(
+                `Order #${number} placed for ₹${order.total}.`,
+                `Order #${number} ₹${order.total} mein place ho gaya.`,
+              ),
             );
           }
         } else
-          say("What would you like me to confirm? Review your cart first.");
+          say(
+            tr(
+              "What would you like me to confirm? Review your cart first.",
+              "Kya confirm karun? Pehle apna cart review karein.",
+            ),
+          );
       } else if (kind === "clarify")
-        say("Would you prefer a light snack or a full meal?");
+        say(
+          tr(
+            "Would you prefer a light snack or a full meal?",
+            "Halka snack chahiye ya poora khana?",
+          ),
+        );
       else if (kind === "cancel") {
         const { rows } = await db.query(
           "SELECT id FROM orders WHERE owner=$1 AND status NOT IN ('DELIVERED','CANCELLED') AND placed_at>now()-interval '100 seconds' LIMIT 2",
@@ -493,7 +517,7 @@ export function conversationRoutes(app: Express, model?: StartModel) {
             request_id: randomUUID(),
           });
           emit("order_updated", { order });
-          say("Your order was cancelled.");
+          say(tr("Your order was cancelled.", "Aapka order cancel ho gaya."));
         }
       } else {
         const cart = await invoke("view_cart", {});
@@ -521,11 +545,28 @@ export function conversationRoutes(app: Express, model?: StartModel) {
           }
         } else if (kind === "double") {
           if (selected) await edit(cart, selected.dish_id, 2);
-          else say("Which dish should I make two of?");
+          else
+            say(
+              tr(
+                "Which dish should I make two of?",
+                "Kaunsi dish do karni hai?",
+              ),
+            );
         } else if (kind === "milder") {
-          if (!selected) say("Which dish should I make less spicy?");
+          if (!selected)
+            say(
+              tr(
+                "Which dish should I make less spicy?",
+                "Kaunsi dish kam spicy karni hai?",
+              ),
+            );
           else if (selected.spice_level === 0)
-            say("That dish is already at the lowest spice level.");
+            say(
+              tr(
+                "That dish is already at the lowest spice level.",
+                "Yeh dish pehle se sabse kam spicy hai.",
+              ),
+            );
           else {
             state.rules = {
               ...rules,
@@ -541,7 +582,10 @@ export function conversationRoutes(app: Express, model?: StartModel) {
             const replacement = matches.items[0];
             if (!replacement)
               say(
-                "There’s no milder match at this restaurant. Your cart is unchanged.",
+                tr(
+                  "There’s no milder match at this restaurant. Your cart is unchanged.",
+                  "Is restaurant mein isse kam spicy option nahi hai. Aapka cart waisa hi hai.",
+                ),
               );
             else
               await review(

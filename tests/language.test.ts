@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { intent, extract, generic } from "../app/language.ts";
+import { intent, extract, generic, hinglish } from "../app/language.ts";
 import { clockTime, meal, named, rank } from "../app/meals.ts";
 import type { Item } from "../app/tools.ts";
 import { combine, effective, travel } from "../app/policy.ts";
@@ -115,4 +115,16 @@ test("meal times use India time, and ranking only reorders", () => {
     ["D1", "D2", "D3"],
   );
   assert.equal(rank(items, "snack").length, 3);
+});
+test("Hinglish or Devanagari text gets Hinglish fixed replies", () => {
+  for (const text of [
+    "Isko do kar do",
+    "Abhi order mat karo",
+    "300 ke andar kuch teekha veg dikhao, moongfali nahi",
+    "Haan, par thoda kam spicy",
+    "इसे दो कर दो",
+  ])
+    assert.ok(hinglish(text), text);
+  for (const text of ["Order something spicy under 300", "Yes", "make it two"])
+    assert.ok(!hinglish(text), text);
 });

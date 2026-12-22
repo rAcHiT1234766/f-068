@@ -299,6 +299,46 @@ test("the profile budget and safety blocks are never offered as a limit change",
   assert.doesNotMatch(unsafe.reply, /Allow|Raise|Accept/);
   assert.equal((await b.data("conversation")).adjustQuestion, undefined);
 });
+test("a Hinglish conversation keeps its language through edits, approval and stop", async () => {
+  const a = await fresh();
+  const shown = await a.turn(
+    "300 ke andar kuch teekha veg dikhao, moongfali nahi",
+  );
+  assert.deepEqual(shown.calls, ["view_cart", "search_restaurants"]);
+  const options = (await a.data("conversation")).messages.at(-1).items;
+  assert(options.length);
+  for (const i of options) {
+    assert(i.line_total <= 299 && i.spice_level >= 4);
+    assert.equal(i.veg_type, "veg");
+    assert(!i.allergens.includes("peanut"));
+  }
+  await a.turn("Add this dish", {
+    action: "cart",
+    operation: "add",
+    expected_version: (await a.data("cart")).version,
+    dish_id: options[0].dish_id,
+    quantity: 1,
+  });
+  const two = await a.turn("Isko do kar do");
+  assert.match(
+    two.reply,
+    /^Iska total ₹544 hoga\. Is order ki limit ₹550 kar dun\?$/,
+  );
+  const raised = await a.turn("Haan");
+  assert.equal(raised.preview.total, 544);
+  assert.match(raised.reply, /₹544 ka yeh order place karun\?/);
+  const milder = await a.turn("Haan, par thoda kam spicy");
+  assert(milder.preview.items[0].spice_level < 4);
+  assert.match(milder.reply, /ka yeh order place karun\?/);
+  assert.equal((await a.data("orders")).length, 0);
+  const stop = await a.turn("Abhi order mat karo");
+  assert.equal(
+    stop.reply,
+    "Theek hai, maine yahin rok diya. Aapka cart waisa hi hai.",
+  );
+  assert.match((await a.turn("Haan")).reply, /^Kya confirm karun\?/);
+  assert.equal((await a.data("orders")).length, 0);
+});
 test("open-ended picks follow the meal time in India; a named meal wins", async () => {
   const morning = meals.mealClock.now;
   const request = "Order something spicy under ₹300 in 30 minutes";

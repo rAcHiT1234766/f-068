@@ -63,6 +63,14 @@ export function generic(query: string, diet?: string) {
     )
   );
 }
+// Words that rarely appear in English sentences, so one is enough to answer in Hinglish.
+const romanHindi =
+  /\b(karo|kar do|kardo|karna|karein|dikhao|dikha do|kuch|nahi|nahin|mat|isko|usko|thoda|haan|chahiye|bhejo|bhej do|ke andar|teekha|tikha|khana|nashta|wala|wali|abhi|badal do|hata do)\b/;
+/** True for Devanagari or common Romanised Hindi, so fixed replies can match the user. */
+export function hinglish(text: string) {
+  const s = text.toLowerCase();
+  return /[ऀ-ॿ]/.test(s) || romanHindi.test(s);
+}
 export function extract(text: string): Limits {
   const s = text.toLowerCase();
   const r: Limits = {};
