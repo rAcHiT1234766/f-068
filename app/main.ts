@@ -7,6 +7,7 @@ import { authRoutes, principal } from "./auth.ts";
 import { db, origin, port, Problem, tx } from "./db.ts";
 import { run, status } from "./commerce.ts";
 import { mcpRoute } from "./mcp.ts";
+import { usual } from "./history.ts";
 import type { Tool } from "./tools.ts";
 export function createApp(model?: StartModel) {
   const app = express();
@@ -72,6 +73,17 @@ export function createApp(model?: StartModel) {
     });
   app.get("/api/cart", async (_, res) => {
     res.json(await run(res.locals.user.owner, "view_cart", {}));
+  });
+  // A repeat dish from completed orders, re-checked now. Offered only; never ordered.
+  app.get("/api/usual", async (_, res) => {
+    const owner: string = res.locals.user.owner;
+    const {
+      rows: [u],
+    } = await db.query("SELECT profile FROM users WHERE id=$1", [owner]);
+    const item = u.profile.personalization
+      ? await usual(owner, (name, args) => run(owner, name, args), {})
+      : undefined;
+    res.json({ item: item ?? null });
   });
   app.get("/api/orders", async (_, res) => {
     const uid = res.locals.user.owner;

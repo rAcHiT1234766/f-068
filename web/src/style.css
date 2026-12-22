@@ -551,3 +551,14 @@ small.listening {
   margin-bottom: 6px;
   color: var(--red);
 }
+.usual {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px dashed var(--red);
+  border-radius: 15px;
+  background: var(--light);
+}
+.usual > small {
+  display: block;
+  margin: 4px 0 8px;
+}

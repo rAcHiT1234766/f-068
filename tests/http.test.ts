@@ -339,6 +339,36 @@ test("a Hinglish conversation keeps its language through edits, approval and sto
   assert.match((await a.turn("Haan")).reply, /^Kya confirm karun\?/);
   assert.equal((await a.data("orders")).length, 0);
 });
+test("the usual is offered from completed orders at today's price and never ordered", async () => {
+  const a = await fresh();
+  assert.equal((await a.data("usual")).item, null);
+  for (let n = 0; n < 2; n++) {
+    await a.data("cart/items", { dish_id: "D2114" });
+    const quote = await a.data("orders/preview", {});
+    await a.data("orders", { confirmation_id: quote.confirmation_id });
+  }
+  // Orders inside the cancellation window may still be cancelled.
+  assert.equal((await a.data("usual")).item, null);
+  await db.query(
+    "UPDATE orders SET placed_at=now()-interval '200 seconds' WHERE owner=$1",
+    [a.owner],
+  );
+  try {
+    await db.query("UPDATE dishes SET price=281 WHERE id='D2114'");
+    const offer = (await a.data("usual")).item;
+    assert.equal(offer.dish_id, "D2114");
+    assert.equal(offer.unit_price, 281);
+  } finally {
+    await db.query("UPDATE dishes SET price=272 WHERE id='D2114'");
+  }
+  assert.equal((await a.data("cart")).total, 0);
+  assert.equal((await a.data("orders")).length, 2);
+  await db.query(
+    "UPDATE users SET profile=jsonb_set(profile,'{personalization}','false') WHERE id=$1",
+    [a.owner],
+  );
+  assert.equal((await a.data("usual")).item, null);
+});
 test("open-ended picks follow the meal time in India; a named meal wins", async () => {
   const morning = meals.mealClock.now;
   const request = "Order something spicy under ₹300 in 30 minutes";

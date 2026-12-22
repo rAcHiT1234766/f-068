@@ -230,8 +230,13 @@ function Genie({
       setOrders((list) => list.map((i) => (i.order_id === o.order_id ? o : i))),
     [],
   );
+  const [favorite, setFavorite] = useState<Item | null>(null);
   useEffect(() => {
     refresh().catch((e) => fail(e.message));
+    // Offered only when completed orders support it and personalisation is on.
+    request<{ item: Item | null }>("usual")
+      .then((r) => setFavorite(r.item))
+      .catch(() => setFavorite(null));
     fetch("/ready")
       .then((r) => r.json())
       .then((r) => online(!!r.model))
@@ -491,6 +496,24 @@ function Genie({
                 onAdd={() => change(i.dish_id, i.quantity, "add")}
               />
             ))}
+            {favorite && !cart?.items.length && !preview && (
+              <section className="usual" aria-label="Your usual">
+                <div className="row">
+                  <strong>Your usual?</strong>
+                  <button onClick={() => setFavorite(null)}>Not now</button>
+                </div>
+                <small>
+                  From your completed orders, with today’s price and your
+                  current restrictions. Nothing is ordered until you confirm.
+                </small>
+                <Choice
+                  i={favorite}
+                  p={p}
+                  disabled={loading}
+                  onAdd={() => change(favorite.dish_id, 1, "add")}
+                />
+              </section>
+            )}
             {preview && (
               <article className="quote" tabIndex={-1}>
                 <strong>
