@@ -375,6 +375,8 @@ test("open-ended picks follow the meal time in India; a named meal wins", async 
   const request = "Order something spicy under ₹300 in 30 minutes";
   try {
     meals.mealClock.now = () => new Date("2026-12-22T14:45:00Z");
+    // The scripted model, like Gemini live, takes the best-rated dish offered (the
+    // 4.7 dosa). It can only pick dinner dishes because no other dish is offered.
     const night = await (await fresh()).turn(request);
     assert.match(
       night.reply,

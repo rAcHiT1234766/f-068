@@ -41,6 +41,11 @@ for await (const row of createInterface({ input: process.stdin })) {
       console.log(JSON.stringify({ done: true }));
       break;
     }
-    send("add_to_cart", { dish_id: value.items[0].dish_id });
+    // Like the live model, prefer the best-rated dish offered over the list order.
+    const best = value.items.reduce(
+      (a: { rating: number }, b: { rating: number }) =>
+        b.rating > a.rating ? b : a,
+    );
+    send("add_to_cart", { dish_id: best.dish_id });
   }
 }

@@ -100,8 +100,12 @@ export function clockTime(now: Date) {
  * Moves dishes that suit the meal ahead of the rest. Every item already passed every rule;
  * within each group the catalogue order (rating, time, price, ID) is kept.
  */
+export function suits(item: Item, when: Meal) {
+  return fits[when].some((word) => item.name.toLowerCase().includes(word));
+}
 export function rank(items: Item[], when: Meal) {
-  const suits = (i: Item) =>
-    fits[when].some((word) => i.name.toLowerCase().includes(word));
-  return [...items.filter(suits), ...items.filter((i) => !suits(i))];
+  return [
+    ...items.filter((i) => suits(i, when)),
+    ...items.filter((i) => !suits(i, when)),
+  ];
 }

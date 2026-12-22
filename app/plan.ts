@@ -7,7 +7,7 @@ import { input, type Item, type Cart } from "./tools.ts";
 import { combine } from "./policy.ts";
 import { generic } from "./language.ts";
 import { propose, type Proposal } from "./adjust.ts";
-import { clockTime, meal, mealClock, named, rank } from "./meals.ts";
+import { clockTime, meal, mealClock, named, rank, suits } from "./meals.ts";
 import type { Invoke, Emit } from "./turns.ts";
 import type { Limits, Profile } from "./validation.ts";
 
@@ -265,7 +265,13 @@ export async function plan(
                 ? `${when[0].toUpperCase() + when.slice(1)} dishes come first. `
                 : `It’s ${clockTime(now)} in ${ctx.profile.city}, so ${when} dishes come first. `,
             );
-          items = ranked.slice(0, 3);
+          // Live, the model sometimes skipped the ranked first dish, so an order turn
+          // chooses only among dishes that suit the meal when any do.
+          const fitting = ranked.filter((i) => suits(i, when));
+          items = (ctx.browse || !fitting.length ? ranked : fitting).slice(
+            0,
+            3,
+          );
         }
         searched = true;
         if (!items.length) {
