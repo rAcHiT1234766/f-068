@@ -229,3 +229,46 @@ test("injected descriptions never reach either catalogue tool", async () => {
     assert.equal((await view(id)).total, 0);
   }
 });
+test("an empty search names what blocked it, safety first", async () => {
+  const shellfish = await user({
+    city: "Chennai",
+    diet: "nonveg",
+    allergens: ["shellfish"],
+  });
+  const prawn = await run(shellfish, "search_restaurants", {
+    query: "prawn curry",
+  });
+  assert.equal(prawn.items.length, 0);
+  assert(prawn.blocked?.reasons.includes("allergen"));
+  assert.match(prawn.message, /shellfish, which you excluded/);
+  const veg = await user();
+  const chicken = await run(veg, "search_restaurants", {
+    query: "butter chicken",
+  });
+  assert(chicken.blocked?.reasons.includes("diet"));
+  assert.match(chicken.message, /not vegetarian/);
+  assert.equal(chicken.blocked?.cuisine, "North Indian");
+  const dosa = await run(veg, "search_restaurants", {
+    query: "Mysore Masala Dosa",
+    max_price: 100,
+  });
+  assert.deepEqual(dosa.blocked?.reasons, ["price"]);
+  assert.match(dosa.message, /more than ₹100 each \(cheapest ₹272\)/);
+  const missing = await run(veg, "search_restaurants", { query: "zzqx" });
+  assert.equal(missing.blocked?.matched, 0);
+  assert.match(missing.message, /nothing on the Bengaluru menu matches “zzqx”/);
+  const found = await run(veg, "search_restaurants", { query: "dosa" });
+  assert(found.items.length && !found.blocked);
+});
+test("a cuisine word in the query finds that cuisine (live cases 13 and 27)", async () => {
+  const id = await user({ allergens: ["tree_nut"] });
+  const desserts = await run(id, "search_restaurants", {
+    query: "dessert",
+    order_constraints: { max_total: 149 },
+  });
+  assert(desserts.items.length > 0);
+  for (const i of desserts.items) {
+    assert.equal(i.restaurant.cuisine, "Desserts");
+    assert(i.line_total <= 149 && !i.allergens.includes("tree_nut"));
+  }
+});

@@ -35,7 +35,9 @@ const confirmation_id = text.describe(
 );
 const order_id = z.uuid();
 const filters = {
-  query: text.optional().describe("Dish name fragment, or restaurant name"),
+  query: text
+    .optional()
+    .describe("Dish name, restaurant name or cuisine fragment"),
   cuisine: text.optional(),
   restaurant_name: text.optional(),
   diet: diet.optional(),
@@ -108,6 +110,28 @@ const results = z.strictObject({
   next_cursor: z.int().nullable(),
   message: z.string(),
   location_source: source,
+  blocked: z
+    .strictObject({
+      matched: z.int().min(0),
+      reasons: z.array(
+        z.enum([
+          "allergen",
+          "allergen_unknown",
+          "diet",
+          "closed",
+          "spice",
+          "eta",
+          "budget",
+          "price",
+          "rating",
+        ]),
+      ),
+      cuisine: z.string().nullable(),
+    })
+    .optional()
+    .describe(
+      "When nothing is eligible: dishes matching the text filters, why each was excluded, and their most common cuisine",
+    ),
 });
 const restrictions = constraints.extend({
   exclude_allergens: z.array(allergen),

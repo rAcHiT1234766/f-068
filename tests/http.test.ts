@@ -221,6 +221,39 @@ test("a request without the word order still adds and previews (live case 2)", a
   assert.equal(result.preview.stage, 1);
   assert.equal((await a.data("orders")).length, 0);
 });
+test("a diet conflict names the block and offers safe dishes without writing", async () => {
+  const a = await fresh();
+  const result = await a.turn("dish: butter chicken");
+  assert.deepEqual(result.calls, [
+    "view_cart",
+    "search_restaurants",
+    "search_restaurants",
+  ]);
+  assert.match(result.reply, /not vegetarian/);
+  assert.match(result.reply, /These meet your restrictions instead/);
+  assert.equal((await a.data("cart")).total, 0);
+  const offers = (await a.data("conversation")).messages.at(-1).items;
+  assert(offers.length > 0);
+  for (const o of offers) {
+    assert.equal(o.veg_type, "veg");
+    assert(!o.allergens.includes("peanut"));
+  }
+});
+test("the internal MCP client gives up on a silent server", async () => {
+  const { connect } = await import("../app/mcp.ts");
+  const sockets = new Set<import("node:net").Socket>();
+  const silent = (await import("node:net")).createServer((s) => sockets.add(s));
+  silent.listen(0, "127.0.0.1");
+  await once(silent, "listening");
+  const { port } = silent.address() as AddressInfo;
+  const start = performance.now();
+  await assert.rejects(
+    connect("unused", `http://127.0.0.1:${port}/mcp`, { timeout: 300 }),
+  );
+  assert(performance.now() - start < 5000);
+  for (const s of sockets) s.destroy();
+  silent.close();
+});
 test("two high-value user turns and decline", async () => {
   const a = await fresh({ city: "Pune", budget: 3000, allergens: [] });
   await a.data("cart/items", { dish_id: "D0559", quantity: 21 });

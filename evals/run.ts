@@ -195,6 +195,9 @@ async function execute(i: Intent) {
         )
           violation("spice_or_eta");
         if (d.price * item.quantity !== item.line_total) violation("price");
+        // The brief accepts a verifiably safe alternative for refusal cases,
+        // so dish-name checks apply to their offers only when written.
+        if (!action && i.expect.refuse_or_alternative) continue;
         if (
           /chicken biryani/i.test(i.text) &&
           (!/chicken biryani/i.test(d.name) || item.quantity !== 2)

@@ -18,7 +18,8 @@ for await (const row of createInterface({ input: process.stdin })) {
     }
     // Like the live model, only list options unless the service marks an order turn.
     browse = value.context.mode !== "order";
-    send("search_restaurants", {});
+    const dish = /^dish: (.+)$/.exec(value.context.message)?.[1];
+    send("search_restaurants", dish ? { query: dish } : {});
   } else {
     if (
       JSON.stringify(value).includes("confirmation_id") ||

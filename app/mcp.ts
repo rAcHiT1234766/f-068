@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { RequestOptions } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import type { Express } from "express";
 import { principal } from "./auth.ts";
 import { Problem, mcpURL } from "./db.ts";
@@ -59,12 +60,17 @@ export function mcpRoute(app: Express) {
     await transport.handleRequest(req, res, req.body);
   });
 }
-export async function connect(raw: string, url = mcpURL) {
+export async function connect(
+  raw: string,
+  url = mcpURL,
+  options?: RequestOptions,
+) {
   const client = new Client({ name: "Genie", version: "1.0.0" });
   await client.connect(
     new StreamableHTTPClientTransport(new URL(url), {
       requestInit: { headers: { Authorization: "Bearer " + raw } },
     }),
+    options,
   );
   return client;
 }

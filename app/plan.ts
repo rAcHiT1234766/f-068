@@ -15,6 +15,9 @@ const allowed = [
   "view_cart",
 ] as const;
 type PlanTool = (typeof allowed)[number];
+// Limits a user may loosen, versus safety blocks that are never relaxed.
+const relaxable: string[] = ["spice", "eta", "budget", "price", "rating"];
+const unsafe = new Set(["allergen", "allergen_unknown", "diet"]);
 type Discovered = {
   name: string;
   inputSchema: Record<string, unknown>;
@@ -164,11 +167,30 @@ export async function plan(
       }
       const name = event.name as PlanTool;
       const key = JSON.stringify([name, event.args]);
-      if (!validators.get(name)?.(event.args) || seen.has(key))
+      const check = validators.get(name);
+      if (!check?.(event.args) || seen.has(key)) {
+        // Paths and rule names only: argument values can carry user text.
+        const why = !check
+          ? "unknown tool"
+          : seen.has(key)
+            ? "repeated call"
+            : (check.errors ?? [])
+                .map((e) =>
+                  [
+                    e.instancePath || "/",
+                    e.keyword,
+                    e.params?.additionalProperty,
+                  ]
+                    .filter(Boolean)
+                    .join(" "),
+                )
+                .join("; ");
+        console.error("rejected plan", name, why);
         throw new Problem(
           "INVALID_PLAN",
           "Please try a more specific request.",
         );
+      }
       seen.add(key);
       if (name === "view_cart") {
         const current = await invoke(name, {});
@@ -197,6 +219,49 @@ export async function plan(
         items = result.items;
         searched = true;
         if (!items.length) {
+          const reasons = result.blocked?.reasons ?? [];
+          if (reasons.some((r) => relaxable.includes(r))) {
+            say(
+              result.message + " Would you like to change one of these limits?",
+            );
+            return { items, rules };
+          }
+          // Safety blocks are never relaxed; offer verified safe dishes instead.
+          const text = Boolean(a.query || a.restaurant_name);
+          const tries = new Set<string | undefined>();
+          if (
+            name === "search_restaurants" &&
+            reasons.some((r) => unsafe.has(r))
+          ) {
+            if (text)
+              tries.add(a.cuisine ?? result.blocked?.cuisine ?? undefined);
+            if (text || a.cuisine) tries.add(undefined);
+          }
+          for (const cuisine of tries) {
+            const offers = (
+              await invoke("search_restaurants", {
+                ...a,
+                query: undefined,
+                restaurant_name: undefined,
+                cuisine,
+                limit: 3,
+                order_constraints: rules,
+              })
+            ).items;
+            if (!offers.length) continue;
+            say(
+              result.message +
+                " These meet your restrictions instead: " +
+                offers
+                  .map(
+                    (i) =>
+                      `${i.name} at ${i.restaurant.name} (₹${i.line_total}, ${i.eta_minutes} min)`,
+                  )
+                  .join("; ") +
+                ". Would you like one of them?",
+            );
+            return { items: offers, rules };
+          }
           say(result.message + " Would you like to try a different dish?");
           return { items, rules };
         }

@@ -5,6 +5,7 @@ import {
   randomBytes,
   randomUUID,
 } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import type { Express, Response } from "express";
 import { limit, token } from "./auth.ts";
@@ -207,6 +208,8 @@ export function conversationRoutes(app: Express, model?: StartModel) {
     const abort = new AbortController();
     res.on("close", () => abort.abort());
     const timeout = setTimeout(() => abort.abort(), 50000);
+    // Without these, the SDK's 60 s default per request can outlast the turn deadline.
+    const bounded = { signal: abort.signal, timeout: 8000 };
     let client: Awaited<ReturnType<typeof connect>> | undefined,
       issued: string | undefined,
       calls = 0;
@@ -221,8 +224,8 @@ export function conversationRoutes(app: Express, model?: StartModel) {
       } = await db.query("SELECT profile FROM users WHERE id=$1", [owner]);
       const p: Profile = u.profile;
       issued = await tx((c) => token(c, owner, "internal"));
-      const mcp = (client = await connect(issued));
-      const { tools } = await mcp.listTools();
+      const mcp = (client = await connect(issued, undefined, bounded));
+      const { tools } = await mcp.listTools(undefined, bounded);
       emit("discovery", { count: tools.length });
       const invoke: Invoke = async <T extends Tool>(
         name: T,
@@ -238,7 +241,7 @@ export function conversationRoutes(app: Express, model?: StartModel) {
           const result = await mcp.callTool(
             { name, arguments: args },
             undefined,
-            { signal: abort.signal, timeout: 8000 },
+            bounded,
           );
           if (result.isError) {
             const first = Array.isArray(result.content)
@@ -558,7 +561,10 @@ export function conversationRoutes(app: Express, model?: StartModel) {
       say(e.message);
     } finally {
       clearTimeout(timeout);
-      await client?.close().catch(() => undefined);
+      await Promise.race([
+        client?.close().catch(() => undefined),
+        sleep(2000, undefined, { ref: false }),
+      ]);
       if (issued)
         await db.query(
           "DELETE FROM sessions WHERE owner=$1 AND kind='internal' AND digest=$2",
