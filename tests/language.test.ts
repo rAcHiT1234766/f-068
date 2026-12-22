@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { intent, extract } from "../app/language.ts";
+import { intent, extract, generic } from "../app/language.ts";
 import { combine, effective, travel } from "../app/policy.ts";
 import { profile } from "../app/validation.ts";
 test("an edit or negative cannot approve an order", () => {
@@ -71,4 +71,14 @@ test("saved policy dominates weaker requests and inputs are strict", () => {
   ])
     assert.throws(() => profile.parse({ ...p, ...change }));
   assert.equal(travel({ lat: 0, lng: 0 }, { lat: 0, lng: 1 }), 334);
+});
+test("only meal and filler words make a query that names no dish", () => {
+  for (const q of ["lunch", "light lunch", "Quick dinner!", "something tasty"])
+    assert.ok(generic(q), q);
+  assert.ok(generic("jain lunch", "jain"));
+  assert.ok(generic("veg lunch", "jain"));
+  assert.ok(!generic("jain lunch"), "a diet word is kept unless enforced");
+  assert.ok(!generic("jain lunch", "veg"), "veg does not cover jain");
+  for (const q of ["paneer biryani", "lunch thali", "dosa", "पनीर lunch", ""])
+    assert.ok(!generic(q), q);
 });

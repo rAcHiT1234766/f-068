@@ -38,6 +38,31 @@ export function intent(text: string) {
     return "browse";
   return "plan";
 }
+// Words that describe a meal rather than name a dish (live case 2 searched "lunch").
+const filler = new Set(
+  "breakfast brunch lunch dinner supper meal meals food snack snacks something anything dish dishes light quick nice tasty good healthy simple today tonight some a an the for me khana nashta".split(
+    " ",
+  ),
+);
+// A diet word adds nothing once that diet, or a stricter one, is already enforced.
+const covered: Record<string, string[]> = {
+  jain: ["jain"],
+  veg: ["veg", "jain"],
+  vegetarian: ["veg", "jain"],
+};
+/** True when every word of a search query is meal or filler text, never a dish name. */
+export function generic(query: string, diet?: string) {
+  const words = query
+    .toLowerCase()
+    .split(/[\s,.!?]+/)
+    .filter(Boolean);
+  return (
+    words.length > 0 &&
+    words.every(
+      (w) => filler.has(w) || Boolean(diet && covered[w]?.includes(diet)),
+    )
+  );
+}
 export function extract(text: string): Limits {
   const s = text.toLowerCase();
   const r: Limits = {};

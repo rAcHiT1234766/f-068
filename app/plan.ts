@@ -5,6 +5,7 @@ import Ajv from "ajv";
 import { Problem } from "./db.ts";
 import { input, type Item, type Cart } from "./tools.ts";
 import { combine } from "./policy.ts";
+import { generic } from "./language.ts";
 import type { Invoke, Emit } from "./turns.ts";
 import type { Limits, Profile } from "./validation.ts";
 
@@ -206,7 +207,7 @@ export async function plan(
         continue;
       }
       if (name === "search_restaurants" || name === "get_menu") {
-        const a = input[name].parse(event.args);
+        let a = input[name].parse(event.args);
         rules = combine(
           rules,
           a.order_constraints ?? {},
@@ -219,11 +220,26 @@ export async function plan(
           },
           { diet: a.jain_friendly ? "jain" : a.veg_only ? "veg" : undefined },
         );
-        const result = await invoke(name, {
+        let result = await invoke(name, {
           ...a,
           limit: 3,
           order_constraints: rules,
         });
+        // A meal word such as "lunch" names no dish. When the text matched
+        // nothing, search again without it; every rule still applies.
+        if (
+          !result.items.length &&
+          result.blocked?.matched === 0 &&
+          a.query &&
+          generic(a.query, rules.diet)
+        ) {
+          a = { ...a, query: undefined };
+          result = await invoke(name, {
+            ...a,
+            limit: 3,
+            order_constraints: rules,
+          });
+        }
         items = result.items;
         searched = true;
         if (!items.length) {

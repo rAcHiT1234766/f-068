@@ -225,6 +225,23 @@ test("one malformed call is corrected, never executed; a second ends the turn", 
   assert.deepEqual(stuck.calls, ["view_cart"]);
   assert.equal((await b.data("cart")).total, 0);
 });
+test("a meal word is searched again without it; a real dish name is not (live case 2)", async () => {
+  const a = await fresh();
+  const lunch = await a.turn("dish: lunch");
+  assert.equal(lunch.error, undefined);
+  assert.deepEqual(lunch.calls, [
+    "view_cart",
+    "search_restaurants",
+    "search_restaurants",
+    "add_to_cart",
+    "preview_order",
+  ]);
+  const b = await fresh();
+  const missing = await b.turn("dish: zzqx");
+  assert.deepEqual(missing.calls, ["view_cart", "search_restaurants"]);
+  assert.match(missing.reply, /nothing on the \w+ menu matches/);
+  assert.equal((await b.data("cart")).total, 0);
+});
 test("a request without the word order still adds and previews (live case 2)", async () => {
   const a = await fresh();
   const result = await a.turn("get me a light lunch");
