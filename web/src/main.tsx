@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Clock3,
   MapPin,
+  Mic,
   Minus,
   Plus,
   ShoppingBag,
@@ -14,12 +15,23 @@ import {
   Square,
   Star,
   Trash2,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
 import { Account, Logo } from "./Profile.tsx";
 import { chat, request, money, type Preview, type Order } from "./api.ts";
+import {
+  approval,
+  canSpeak,
+  engine,
+  readBack,
+  speak,
+  stopSpeaking,
+  useDictation,
+} from "./voice.ts";
 import type { Profile } from "../../app/validation.ts";
 import type { Cart, Item, Result } from "../../app/tools.ts";
 
@@ -167,6 +179,40 @@ function Genie({
     sheet = useRef<HTMLElement>(null),
     log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  // True while the composer holds dictated text the user has not typed over.
+  const voiced = useRef(false);
+  const [aloud, setAloud] = useState(() => {
+    try {
+      return localStorage.getItem("twiggy-read-aloud") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const dictation = useDictation(
+    (text) => {
+      voiced.current = true;
+      compose(text);
+    },
+    (message) => message && fail(message),
+  );
+  function readAloud(on: boolean) {
+    setAloud(on);
+    if (!on) stopSpeaking();
+    try {
+      localStorage.setItem("twiggy-read-aloud", on ? "1" : "0");
+    } catch {
+      /* A convenience only. */
+    }
+  }
+  function send() {
+    if (voiced.current && session?.preview && approval.test(draft)) {
+      fail("Voice can’t approve an order. Tap Confirm to place it.");
+      return;
+    }
+    dictation.stop();
+    voiced.current = false;
+    turn(draft);
+  }
   async function refresh() {
     const [cart, orders, session] = await Promise.all([
       request<Cart>("cart"),
@@ -235,8 +281,9 @@ function Genie({
     let reply: Message = { role: "assistant", text: "", trace: [] };
     const prior: Message[] = [...messages, { role: "user", text: message }];
     setMessages([...prior, reply]);
-    void action(() =>
-      chat(
+    let previewed: Preview | undefined;
+    void action(async () => {
+      await chat(
         {
           message,
           control,
@@ -274,14 +321,19 @@ function Genie({
             case "candidates":
               reply = { ...reply, items: event.items as Item[] };
               break;
+            case "preview_ready":
+              previewed = event.preview as Preview;
+              break;
             case "error":
               fail(String(event.message));
               break;
           }
           setMessages([...prior, reply]);
         },
-      ),
-    );
+      );
+      // Read back quantities and the total before any confirmation.
+      if (aloud) speak(previewed ? readBack(previewed) : reply.text);
+    });
   }
   function change(id: string, quantity: number, op = "set") {
     turn(
@@ -545,6 +597,12 @@ function Genie({
               />
               <button disabled={loading || !session}>Search menu</button>
             </form>
+            {live && dictation.listening && (
+              <small className="listening" role="status">
+                Listening… Your browser may send this audio to its speech
+                service. Twiggy keeps no audio. Check the text, then send.
+              </small>
+            )}
             {live && (
               <div className="composer">
                 <textarea
@@ -554,7 +612,10 @@ function Genie({
                   placeholder="Tell Genie what you’re craving…"
                   maxLength={1500}
                   value={draft}
-                  onChange={(e) => compose(e.target.value)}
+                  onChange={(e) => {
+                    voiced.current = false;
+                    compose(e.target.value);
+                  }}
                   onKeyDown={(e) => {
                     if (
                       e.key === "Enter" &&
@@ -562,10 +623,42 @@ function Genie({
                       !e.nativeEvent.isComposing
                     ) {
                       e.preventDefault();
-                      turn(draft);
+                      send();
                     }
                   }}
                 />
+                {canSpeak && (
+                  <button
+                    aria-label={
+                      aloud ? "Mute read-aloud" : "Read replies aloud"
+                    }
+                    aria-pressed={aloud}
+                    title={aloud ? "Mute read-aloud" : "Read replies aloud"}
+                    onClick={() => readAloud(!aloud)}
+                  >
+                    {aloud ? <Volume2 size={18} /> : <VolumeX size={18} />}
+                  </button>
+                )}
+                {engine && (
+                  <button
+                    aria-label={
+                      dictation.listening ? "Stop listening" : "Speak to Genie"
+                    }
+                    aria-pressed={dictation.listening}
+                    title={
+                      dictation.listening ? "Stop listening" : "Speak to Genie"
+                    }
+                    className={dictation.listening ? "listening" : undefined}
+                    disabled={loading || !session}
+                    onClick={() =>
+                      dictation.listening
+                        ? dictation.stop()
+                        : (fail(""), dictation.start(draft))
+                    }
+                  >
+                    <Mic size={18} />
+                  </button>
+                )}
                 {abort.current ? (
                   <button
                     aria-label="Stop response"
@@ -578,7 +671,7 @@ function Genie({
                     aria-label="Send message"
                     className="primary"
                     disabled={loading || !draft.trim() || !session}
-                    onClick={() => turn(draft)}
+                    onClick={send}
                   >
                     <ArrowUp />
                   </button>

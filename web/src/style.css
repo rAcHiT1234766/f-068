@@ -541,3 +541,13 @@ aside h3 {
     }
   }
 }
+.composer button.listening {
+  background: var(--light);
+  color: var(--red);
+  border-color: var(--red);
+}
+small.listening {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--red);
+}
