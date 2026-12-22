@@ -10,6 +10,8 @@ node_modules
 web/dist
 test-results
 evidence
+!evidence/live.jsonl
+!evidence/live.summary.json
 *.log
 *.csv
 Twiggy-Genie-Codex-Master-Prompt.md

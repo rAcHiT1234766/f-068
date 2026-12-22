@@ -8,6 +8,7 @@ import { db, origin, port, Problem, tx } from "./db.ts";
 import { run, status } from "./commerce.ts";
 import { mcpRoute } from "./mcp.ts";
 import { usual } from "./history.ts";
+import { reportRoutes } from "./report.ts";
 import type { Tool } from "./tools.ts";
 export function createApp(model?: StartModel) {
   const app = express();
@@ -56,6 +57,7 @@ export function createApp(model?: StartModel) {
   mcpRoute(app);
   authRoutes(app);
   conversationRoutes(app, model);
+  reportRoutes(app);
   const routes: Record<string, Tool> = {
     "/restaurants": "search_restaurants",
     "/restaurants/:restaurant_id/menu": "get_menu",

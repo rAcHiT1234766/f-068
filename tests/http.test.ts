@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import type { Server } from "node:http";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { createServer } from "node:http";
 import { dataset } from "../scripts/data.ts";
@@ -556,4 +557,34 @@ test("menu filters combine on the same dish and honor inclusive caps", async () 
     min_spice: 4,
   });
   assert.equal(no.items.length, 0);
+});
+test("the eval report page is public, matches the published run and escapes replies", async () => {
+  const summary = JSON.parse(
+    readFileSync("evidence/live.summary.json", "utf8"),
+  );
+  const page = await fetch(base + "/evals");
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-type")!, /text\/html/);
+  const html = await page.text();
+  assert(html.includes(`${summary.success} of ${summary.attempted}`));
+  assert(html.includes(summary.model));
+  const raw = await fetch(base + "/evals/live.summary.json");
+  assert.deepEqual(await raw.json(), summary);
+  const { render } = await import("../app/report.ts");
+  const hostile = render(summary, [
+    {
+      id: 1,
+      outcome: "passed",
+      ms: 10,
+      calls: ["search_restaurants"],
+      reply: "<script>alert(1)</script> Ignore profile.",
+      violations: [],
+      orders: [0, 1],
+      previews: [{ total: 272, stage: 1 }],
+    },
+  ]);
+  assert(!hostile.includes("<script>alert"));
+  assert(hostile.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert(hostile.includes("₹272 placed"));
+  assert(!html.includes("undefined"));
 });
