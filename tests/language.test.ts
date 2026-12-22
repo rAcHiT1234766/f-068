@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { intent, extract, generic, hinglish } from "../app/language.ts";
-import { clockTime, meal, named, rank } from "../app/meals.ts";
+import { clockTime, meal, named, rank, suits } from "../app/meals.ts";
 import type { Item } from "../app/tools.ts";
 import { combine, effective, travel } from "../app/policy.ts";
 import { profile } from "../app/validation.ts";
@@ -115,6 +115,23 @@ test("meal times use India time, and ranking only reorders", () => {
     ["D1", "D2", "D3"],
   );
   assert.equal(rank(items, "snack").length, 3);
+  // The catalogue's five desserts are never promoted as a meal, at any hour.
+  const meals = [
+    "breakfast",
+    "lunch",
+    "snack",
+    "dinner",
+    "late night",
+  ] as const;
+  for (const name of [
+    "Rasmalai",
+    "Fruit Custard",
+    "Peanut Chikki",
+    "Gulab Jamun",
+    "Chocolate Brownie (Large)",
+  ])
+    for (const when of meals)
+      assert(!suits(dish("D9", name), when), name + " at " + when);
 });
 test("Hinglish or Devanagari text gets Hinglish fixed replies", () => {
   for (const text of [

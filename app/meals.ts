@@ -6,6 +6,9 @@ export const mealClock = { now: () => new Date() };
 // Every city in the dataset is in India, so one time zone (UTC+5:30) applies.
 const IST = 330;
 // Matched against the catalogue's 47 dish names, all of which are listed in the README.
+// No list names a dessert. Ranking runs only on open-ended requests, and live a
+// midnight “jain food” request was answered with a 3.1-rated Rasmalai. Anyone who
+// wants a dessert names it, which makes the search specific and skips ranking.
 const fits: Record<Meal, string[]> = {
   breakfast: ["idli", "dosa", "vada", "upma", "paratha", "bhature", "sprouts"],
   lunch: [
@@ -23,20 +26,7 @@ const fits: Record<Meal, string[]> = {
     "paneer",
     "chole",
   ],
-  snack: [
-    "bhel",
-    "pani puri",
-    "dabeli",
-    "pav",
-    "roll",
-    "chaat",
-    "manchurian",
-    "brownie",
-    "chikki",
-    "custard",
-    "jamun",
-    "rasmalai",
-  ],
+  snack: ["bhel", "pani puri", "dabeli", "pav", "roll", "chaat", "manchurian"],
   dinner: [
     "butter",
     "dal",
@@ -54,16 +44,7 @@ const fits: Record<Meal, string[]> = {
     "thali",
     "jeera",
   ],
-  "late night": [
-    "biryani",
-    "roll",
-    "fried rice",
-    "noodles",
-    "pav bhaji",
-    "brownie",
-    "jamun",
-    "rasmalai",
-  ],
+  "late night": ["biryani", "roll", "fried rice", "noodles", "pav bhaji"],
 };
 /** A meal the user named wins over the clock. */
 export function named(message: string): Meal | undefined {
