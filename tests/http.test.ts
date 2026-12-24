@@ -569,6 +569,12 @@ test("the eval report page is public, matches the published run and escapes repl
   assert.match(page.headers.get("content-type")!, /text\/html/);
   const html = await page.text();
   assert(html.includes(`${summary.success} of ${summary.attempted}`));
+  assert(html.includes("33 of 40 (82.5%)"));
+  assert.equal(html.match(/Refusal accepted/g)?.length, 10);
+  const notes = await (await fetch(base + "/evals/live.review.json")).json();
+  assert.equal(notes.acceptedRefusals.length, 10);
+  const retry = await (await fetch(base + "/evals/retry-26.jsonl")).json();
+  assert.equal(retry.id, 26);
   assert(html.includes(summary.model));
   const raw = await fetch(base + "/evals/live.summary.json");
   assert.deepEqual(await raw.json(), summary);
