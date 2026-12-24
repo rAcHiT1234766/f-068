@@ -437,7 +437,11 @@ function Genie({
   const sheetOpen = mobile;
   return (
     <>
-      <a className="skip" href={live ? "#composer" : "#menu-search"}>
+      <a
+        className="skip"
+        tabIndex={sheetOpen ? -1 : 0}
+        href={live ? "#composer" : "#menu-search"}
+      >
         Skip to {live ? "message box" : "menu search"}
       </a>
       <header className="top" inert={sheetOpen}>

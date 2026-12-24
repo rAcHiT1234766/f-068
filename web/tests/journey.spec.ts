@@ -36,10 +36,11 @@ test("account, menu, edit, explicit checkout and live tracking", async ({
     await page.evaluate(() => document.body.scrollWidth <= innerWidth),
   ).toBeTruthy();
   await expect(page.getByRole("button", { name: /Confirm ₹/ })).toBeEnabled();
-  await page.screenshot({
-    path: "evidence/" + info.project.name + "-review.png",
-    animations: "disabled",
-  });
+  if (info.project.use.browserName === "chromium")
+    await page.screenshot({
+      path: "evidence/" + info.project.name + "-review.png",
+      animations: "disabled",
+    });
   await page.getByRole("button", { name: /Confirm ₹/ }).click();
   const tracking = page.locator(".tracking");
   await expect(tracking).toHaveAttribute("data-status", "PLACED");

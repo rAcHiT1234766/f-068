@@ -125,15 +125,20 @@ test("the first Tab reaches a skip link that moves focus to the message box", as
   await expect(skip).toBeFocused();
   await expect(skip).toBeInViewport();
   await page.keyboard.press("Enter");
-  expect(await page.evaluate(() => document.activeElement?.id)).toMatch(
-    /^(composer|menu-search)$/,
+  await expect(page.locator("#composer:focus, #menu-search:focus")).toHaveCount(
+    1,
   );
 });
 
 test("the app still fits at 200% browser text size", async ({
   page,
   context,
+  browserName,
 }) => {
+  test.skip(
+    browserName !== "chromium",
+    "Font emulation requires the Chrome DevTools Protocol.",
+  );
   // The browser's own text-size setting, which rem units, media queries and
   // container queries all follow (unlike page zoom, it keeps the viewport).
   const cdp = await context.newCDPSession(page);

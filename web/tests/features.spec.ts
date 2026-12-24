@@ -153,8 +153,8 @@ test("limit chips show the temporary limits and remove one at a time", async ({
   ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(limits).toHaveCount(0);
-  expect(await page.evaluate(() => document.activeElement?.id)).toMatch(
-    /^(composer|menu-search)$/,
+  await expect(page.locator("#composer:focus, #menu-search:focus")).toHaveCount(
+    1,
   );
 });
 
