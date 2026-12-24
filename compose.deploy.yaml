@@ -1,0 +1,19 @@
+services:
+  web:
+    image: twiggy:review
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set the PostgreSQL connection URI}
+      APP_ORIGIN: ${APP_ORIGIN:?set the exact public HTTPS origin}
+      CHAT_KEY: ${CHAT_KEY:?set a stable 64-character random hex key}
+      HOST: 0.0.0.0
+      PORT: "8000"
+      MCP_BASE_URL: http://127.0.0.1:8000/mcp
+      TRUST_PROXY: "1"
+      ENABLE_EVAL_TOKEN: ${ENABLE_EVAL_TOKEN:-false}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}

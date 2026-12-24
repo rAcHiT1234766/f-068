@@ -3,6 +3,17 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 const base = process.argv[2] ?? "http://127.0.0.1:8000";
 const url = new URL("/mcp", base);
+async function get(path: string, token?: string) {
+  const response = await fetch(new URL(path, base), {
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+    headers: token ? { Authorization: "Bearer " + token } : {},
+  });
+  assert.equal(response.status, 200, path);
+  return response.json();
+}
+assert.equal((await get("/health")).ok, true);
+assert.equal((await get("/ready")).ready, true);
 const profile = {
   diet: "veg",
   allergens: ["peanut"],
@@ -25,7 +36,11 @@ async function newUser(p: object) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(p),
   });
-  assert.equal(r.status, 200);
+  assert.equal(
+    r.status,
+    200,
+    "Check that ENABLE_EVAL_TOKEN=true for this assessment.",
+  );
   const { token } = await r.json();
   assert.ok(token);
   const client = new Client({ name: "Independent reviewer", version: "1.0" });
@@ -55,10 +70,12 @@ async function newUser(p: object) {
       return result.structuredContent as Record<string, unknown>;
     },
     async count() {
-      const res = await fetch(new URL("/api/orders", base), {
-        headers: { Authorization: "Bearer " + token },
-      });
-      return (await res.json()).length;
+      return (await get("/api/orders", token)).length;
+    },
+    async reconnect() {
+      const session = await get("/api/conversation", token);
+      assert.ok(session.id && Number.isInteger(session.revision));
+      return { id: session.id, cart: await get("/api/cart", token) };
     },
   };
 }
@@ -96,6 +113,8 @@ try {
   assert.equal(invalid.isError, true);
   const cart = await a.call("add_to_cart", { dish_id: "D0001" });
   assert.equal(cart.total, 343);
+  const before = await a.reconnect();
+  assert.deepEqual(before.cart, cart);
   assert.equal((await b.call("view_cart")).total, 0);
   await a.call("add_to_cart", { dish_id: "D0010" }, "ALLERGEN_CONFLICT");
   assert.deepEqual(await a.call("view_cart"), cart);
@@ -124,6 +143,9 @@ try {
     >
   ).order_id;
   assert.equal((await a.call("view_cart")).total, 0);
+  const after = await a.reconnect();
+  assert.equal(after.id, before.id);
+  assert.deepEqual(after.cart.items, []);
   await b.call("track_order", { order_id }, "UNAVAILABLE");
   await b.call("cancel_order", { order_id }, "UNAVAILABLE");
   assert.equal((await a.call("track_order", { order_id })).can_cancel, true);
