@@ -1,28 +1,41 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ArrowRight,
   ArrowUp,
-  Check,
-  ChevronDown,
-  Clock3,
   MapPin,
   Mic,
   Minus,
   Plus,
+  ReceiptText,
+  RotateCcw,
+  Search,
+  ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
-  Sparkles,
   Square,
-  Star,
   Trash2,
   Volume2,
   VolumeX,
+  Wallet,
   X,
 } from "lucide-react";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/fraunces/opsz.css";
 import "./style.css";
-import { Account, Logo } from "./Profile.tsx";
+import "./theme.ts";
+import { Account, Logo, Sample } from "./Profile.tsx";
 import { chat, request, money, type Preview, type Order } from "./api.ts";
+import {
+  Choice,
+  Diet,
+  Past,
+  Quote,
+  Steps,
+  Tracking,
+  source,
+  type Trace,
+} from "./parts.tsx";
 import {
   approval,
   canSpeak,
@@ -32,10 +45,10 @@ import {
   stopSpeaking,
   useDictation,
 } from "./voice.ts";
-import type { Profile } from "../../app/validation.ts";
+import { clockTime, meal } from "../../app/meals.ts";
+import type { Limits, Profile } from "../../app/validation.ts";
 import type { Cart, Item, Result } from "../../app/tools.ts";
 
-type Trace = { name: string; ms?: number; summary?: string };
 type Message = {
   role: "user" | "assistant";
   text: string;
@@ -49,101 +62,116 @@ type Session = {
   preview?: Preview;
   budgetQuestion?: string;
   adjustQuestion?: string;
+  rules?: Limits;
 };
-const source = (s: string) =>
-  s === "city_estimate" ? "City estimate" : "Your coordinates";
-function Choice({
-  i,
-  p,
-  onAdd,
-  disabled,
-}: {
-  i: Item;
-  p: Profile;
-  onAdd: () => void;
-  disabled: boolean;
-}) {
+// Devanagari gets its own language tag so screen readers switch voices.
+const lang = (text: string) => (/[ऀ-ॿ]/.test(text) ? "hi" : undefined);
+const dietRule = {
+  veg: "Vegetarian only",
+  jain: "Jain only",
+  eggetarian: "Vegetarian or egg",
+  nonveg: "Any diet",
+} as const;
+const mealName = {
+  breakfast: "breakfast time",
+  lunch: "lunch time",
+  snack: "snack time",
+  dinner: "dinner time",
+  "late night": "late night",
+} as const;
+/** What the service enforces on every search and order, stated plainly. */
+function Rules({ p, edit }: { p: Profile; edit: () => void }) {
   return (
-    <article className="choice">
-      <div className="row">
-        <strong>{i.name}</strong>
-        <b>{money(i.line_total)}</b>
-      </div>
-      <p>
-        {i.restaurant.name} · {i.restaurant.cuisine}
-      </p>
-      <div className="row">
-        <small>
-          <Star size={14} /> {i.rating} &nbsp; <Clock3 size={14} />{" "}
-          {i.eta_minutes} min · Spice {i.spice_level}/5
-        </small>
-        <button className="add" disabled={disabled} onClick={onAdd}>
-          <Plus size={16} /> Add
-        </button>
-      </div>
-      <details>
-        <summary>Why this fits</summary>
-        <p>
-          {i.quantity} × {money(i.unit_price)} · {i.veg_type}{" "}
-          {i.jain_friendly ? "· Jain-friendly" : ""} · {money(p.budget)} profile
-          limit
-        </p>
-        <small>
-          Listed allergens — {i.allergens.join(", ") || "none"}. Cross-contact
-          unknown.
-        </small>
-      </details>
-    </article>
+    <div className="rules">
+      <ul>
+        <li>
+          <span className="rule-icon" aria-hidden>
+            <Diet type={p.diet === "nonveg" ? "nonveg" : "veg"} />
+          </span>
+          {dietRule[p.diet]}
+        </li>
+        <li>
+          <ShieldCheck size={18} aria-hidden />
+          {p.allergens.length
+            ? "No " + p.allergens.join(", ").replaceAll("_", " ")
+            : "No allergens excluded"}
+        </li>
+        <li>
+          <Wallet size={18} aria-hidden />
+          Up to {money(p.budget)} an order
+        </li>
+        <li>
+          <MapPin size={18} aria-hidden />
+          {p.address ? p.address + ", " : ""}
+          {p.city}
+        </li>
+      </ul>
+      <button className="text" onClick={edit}>
+        Change preferences
+      </button>
+    </div>
   );
 }
-function Tracking({
-  value,
-  onUpdate,
-  cancel,
-}: {
-  value: Order;
-  onUpdate: (o: Order) => void;
-  cancel: () => void;
-}) {
-  const [offline, set] = useState(false);
-  const terminal = ["CANCELLED", "DELIVERED"].includes(value.status);
-  useEffect(() => {
-    if (terminal) return;
-    const events = new EventSource("/api/orders/" + value.order_id + "/events");
-    events.onmessage = (e) => {
-      const o: Order = JSON.parse(e.data);
-      if (o.order_id === value.order_id) {
-        onUpdate(o);
-        set(false);
-      }
-    };
-    events.onerror = () => set(true);
-    return () => events.close();
-  }, [value.order_id, terminal, onUpdate]);
-  const steps = [
-    "PLACED",
-    "ACCEPTED",
-    "PREPARING",
-    "OUT_FOR_DELIVERY",
-    "DELIVERED",
-  ];
-  return (
-    <article className="tracking">
-      <div className="row">
-        <b>#{value.order_id.slice(0, 8)}</b>
-        <strong>{money(value.total)}</strong>
-      </div>
-      <p>
-        {value.status.replaceAll("_", " ")} · {value.eta_minutes} min estimate
-      </p>
-      {!terminal && (
-        <progress max={5} value={steps.indexOf(value.status) + 1} />
-      )}
-      {offline && !terminal && <small>Reconnecting to delivery updates…</small>}
-      {value.can_cancel && <button onClick={cancel}>Cancel order</button>}
-    </article>
-  );
+type Chip = {
+  limit: "diet" | "max_total" | "max_eta_minutes" | "spice" | "allergen";
+  allergen?: string;
+  label: string;
+};
+const strictness = ["jain", "veg", "eggetarian", "nonveg"] as const;
+/** Temporary limits Genie holds for this order. Saved preferences are not
+    listed: the service applies them always and they can't be removed here. */
+function chips(r: Limits | undefined, p: Profile): Chip[] {
+  if (!r) return [];
+  const list: Chip[] = [];
+  if (r.diet && strictness.indexOf(r.diet) < strictness.indexOf(p.diet))
+    list.push({ limit: "diet", label: dietRule[r.diet] });
+  if (r.max_total !== undefined && r.max_total < p.budget)
+    list.push({ limit: "max_total", label: "Up to " + money(r.max_total) });
+  if (r.max_eta_minutes !== undefined)
+    list.push({
+      limit: "max_eta_minutes",
+      label: `Within ${r.max_eta_minutes} min`,
+    });
+  const low = r.min_spice ?? 0,
+    high = r.max_spice ?? 5;
+  if (low > 0 || high < 5)
+    list.push({
+      limit: "spice",
+      label:
+        low === high
+          ? `Spice ${low} only`
+          : low > 0 && high < 5
+            ? `Spice ${low} to ${high}`
+            : low > 0
+              ? `Spice ${low} or more`
+              : `Spice ${high} or less`,
+    });
+  for (const a of r.exclude_allergens ?? [])
+    if (!p.allergens.includes(a))
+      list.push({
+        limit: "allergen",
+        allergen: a,
+        label: "No " + a.replaceAll("_", " "),
+      });
+  return list;
 }
+const starters: [string, string, Record<string, unknown>][] = [
+  [
+    "Spicy veg under ₹300",
+    "Spice 4 or 5, arriving within 30 minutes",
+    { diet: "veg", min_spice: 4, max_total: 299, max_eta_minutes: 30 },
+  ],
+  [
+    "Mild & Jain-friendly",
+    "Jain-friendly dishes with spice 2 or less",
+    { diet: "jain", max_spice: 2 },
+  ],
+  [
+    "Within 25 minutes",
+    "Anything that reaches you in 25 minutes or less",
+    { max_eta_minutes: 25 },
+  ],
+];
 function Genie({
   p,
   update,
@@ -162,6 +190,8 @@ function Genie({
   const [error, fail] = useState(""),
     [loading, busy] = useState(false),
     [live, online] = useState(false);
+  // Announced once per turn, so screen readers don't read every streamed word.
+  const [said, announce] = useState("");
   const [time, tick] = useState(Date.now());
   useEffect(() => {
     if (!session?.preview) return;
@@ -174,6 +204,7 @@ function Genie({
   const [draft, compose] = useState(""),
     [mobile, show] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null),
+    history = useRef<HTMLDialogElement>(null),
     abort = useRef<AbortController | null>(null),
     composer = useRef<HTMLTextAreaElement>(null),
     bag = useRef<HTMLButtonElement>(null),
@@ -244,9 +275,10 @@ function Genie({
     return () => abort.current?.abort();
   }, [p]);
   useEffect(() => {
-    if (log.current && follow.current)
+    // The welcome screen starts at the top; a conversation follows the newest reply.
+    if (log.current && follow.current && messages.length)
       log.current.scrollTop = log.current.scrollHeight;
-  }, [messages, session, orders.length]);
+  }, [messages, session, cart, matches, loading, orders.length]);
   useEffect(() => {
     if (mobile) sheet.current?.querySelector("button")?.focus();
   }, [mobile]);
@@ -254,6 +286,34 @@ function Genie({
     show(false);
     bag.current?.focus();
   }
+  const preferences = () => dialog.current?.showModal();
+  function pastOrders() {
+    history.current?.showModal();
+    // Delivery stages move on with time, so read them fresh.
+    request<Order[]>("orders")
+      .then(setOrders)
+      .catch(() => undefined);
+  }
+  function reorder(o: Order) {
+    history.current?.close();
+    turn("Order again from " + (o.receipt.items[0]?.restaurant.name ?? ""), {
+      action: "reorder",
+      order_id: o.order_id,
+      expected_version: cart?.version,
+    });
+  }
+  const limits = chips(session?.rules, p);
+  // A removed chip takes focus with it; hand it to the next chip instead.
+  const refocus = useRef<number | null>(null);
+  useEffect(() => {
+    if (loading || refocus.current === null) return;
+    const left = document.querySelectorAll<HTMLElement>(".limits button");
+    (
+      left[Math.min(refocus.current, left.length - 1)] ??
+      document.getElementById(live ? "composer" : "menu-search")
+    )?.focus();
+    refocus.current = null;
+  }, [loading, session, live]);
   async function action(fn: () => Promise<void>) {
     if (loading) return;
     busy(true);
@@ -281,6 +341,7 @@ function Genie({
     compose("");
     setMatches([]);
     show(false);
+    announce("");
     follow.current = true;
     const controller = new AbortController();
     abort.current = controller;
@@ -338,7 +399,9 @@ function Genie({
         },
       );
       // Read back quantities and the total before any confirmation.
-      if (aloud) speak(previewed ? readBack(previewed) : reply.text);
+      const summary = previewed ? readBack(previewed) : reply.text;
+      announce("Genie: " + summary);
+      if (aloud) speak(summary);
     });
   }
   function change(id: string, quantity: number, op = "set") {
@@ -357,14 +420,6 @@ function Genie({
       },
     );
   }
-  const suggestions: [string, Record<string, unknown>][] = [
-    [
-      "Spicy veg under ₹300",
-      { diet: "veg", min_spice: 4, max_total: 299, max_eta_minutes: 30 },
-    ],
-    ["Mild & Jain-friendly", { diet: "jain", max_spice: 2 }],
-    ["Within 25 minutes", { max_eta_minutes: 25 }],
-  ];
   const n = cart?.items.reduce((a, i) => a + i.quantity, 0) ?? 0;
   const preview =
     session?.preview &&
@@ -372,35 +427,62 @@ function Genie({
     session.preview.version === cart?.version
       ? session.preview
       : undefined;
+  const now = new Date();
+  const last = messages.length - 1;
+  const decision = session?.adjustQuestion
+    ? (["Keep my limits", "Allow this change"] as const)
+    : session?.budgetQuestion
+      ? (["Keep limit", "Approve new limit"] as const)
+      : undefined;
+  const sheetOpen = mobile;
   return (
     <>
-      <header>
-        <div className="nav">
+      <a className="skip" href={live ? "#composer" : "#menu-search"}>
+        Skip to {live ? "message box" : "menu search"}
+      </a>
+      <header className="top" inert={sheetOpen}>
+        <div className="bar">
           <Logo />
-          <button onClick={() => dialog.current?.showModal()}>
-            <MapPin size={17} />
-            {p.address || p.city}
-            <ChevronDown size={15} />
+          <button className="place" onClick={preferences}>
+            <MapPin size={18} aria-hidden />
+            <span>
+              <small>Delivering to</small>
+              <strong>
+                {p.address ? p.address + ", " : ""}
+                {p.city}
+              </strong>
+            </span>
+          </button>
+          <p className="sim">Simulated orders · nothing is charged</p>
+          <button
+            className="settings orders-open"
+            aria-label="Your orders"
+            onClick={pastOrders}
+          >
+            <ReceiptText size={18} aria-hidden />
+            <span>Orders</span>
           </button>
           <button
+            className="settings"
             aria-label="Profile and preferences"
-            onClick={() => dialog.current?.showModal()}
+            onClick={preferences}
           >
-            <SlidersHorizontal size={18} />
+            <SlidersHorizontal size={18} aria-hidden />
             <span>Preferences</span>
           </button>
         </div>
       </header>
-      <dialog ref={dialog}>
+      <dialog ref={dialog} aria-labelledby="prefs-title">
         <button
           aria-label="Close preferences"
           className="dismiss"
           onClick={() => dialog.current?.close()}
         >
-          <X />
+          <X size={20} aria-hidden />
         </button>
         <Account
           current={p}
+          titleId="prefs-title"
           saved={(v) => {
             dialog.current?.close();
             setMatches([]);
@@ -413,14 +495,39 @@ function Genie({
           }
         />
       </dialog>
-      <main>
-        <section className="chat">
-          <div className="row title">
-            <h2>
-              <Sparkles /> Genie
-            </h2>
-            <small>Simulated delivery</small>
+      <dialog ref={history} aria-labelledby="orders-title">
+        <button
+          aria-label="Close orders"
+          className="dismiss"
+          onClick={() => history.current?.close()}
+        >
+          <X size={20} aria-hidden />
+        </button>
+        <div className="orders">
+          <div className="account-head">
+            <h2 id="orders-title">Your orders</h2>
+            <p>
+              Order again checks today’s prices and your current rules, then
+              shows the total. Nothing is placed until you confirm.
+            </p>
           </div>
+          <Past
+            orders={orders}
+            blocked={!!cart?.items.length}
+            loading={loading || !cart || !session}
+            again={reorder}
+          />
+        </div>
+      </dialog>
+      <main className="layout">
+        <section
+          className="conversation"
+          aria-labelledby="genie-title"
+          inert={sheetOpen}
+        >
+          <h1 id="genie-title" className="sr-only">
+            Genie, your food ordering assistant
+          </h1>
           <div
             className="log"
             ref={log}
@@ -431,81 +538,107 @@ function Genie({
             }}
           >
             {!messages.length && !matches.length && (
-              <div className="empty">
-                <span className="sprout">
-                  <Sparkles size={30} />
-                </span>
-                <h1>
-                  What sounds good
-                  <br />
-                  in {p.city}?
-                </h1>
-                <div className="prompts">
-                  {suggestions.map(([s, filters]) => (
-                    <button
-                      key={s}
-                      disabled={loading || !session}
-                      onClick={() =>
-                        turn(s, {
-                          action: "explore",
-                          order_constraints: filters,
-                        })
-                      }
-                    >
-                      {s}
-                    </button>
+              <div className="welcome">
+                <p className="eyebrow">
+                  {clockTime(now)} · {mealName[meal(now)]} in {p.city}
+                </p>
+                <h2>What would you like to eat?</h2>
+                <p className="lede">
+                  Tell Genie in your own words, in English or Hinglish. It
+                  checks every dish against your rules and asks before placing
+                  anything.
+                </p>
+                <Rules p={p} edit={preferences} />
+                <h3 className="starters-title">Or start with</h3>
+                <ul className="starters">
+                  {starters.map(([title, note, filters]) => (
+                    <li key={title}>
+                      <button
+                        disabled={loading || !session}
+                        onClick={() =>
+                          turn(title, {
+                            action: "explore",
+                            order_constraints: filters,
+                          })
+                        }
+                      >
+                        <span>
+                          <strong>{title}</strong>
+                          <small>{note}</small>
+                        </span>
+                        <ArrowRight size={18} aria-hidden />
+                      </button>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             )}
-            {messages.map((m, j) => (
-              <div className={m.role} key={j}>
-                {m.trace?.map((t, k) => (
-                  <details key={k} className="trace">
-                    <summary>
-                      {t.ms === undefined ? "Working…" : t.summary}
-                    </summary>
-                    <small>
-                      {t.name} · {t.ms ?? "…"} ms
-                    </small>
-                  </details>
-                ))}
-                {m.text &&
-                  !(
-                    m.role === "assistant" &&
-                    j === messages.length - 1 &&
-                    preview?.question === m.text
-                  ) && <p>{m.text}</p>}
-                {m.items?.map((i) => (
-                  <Choice
-                    key={i.dish_id}
-                    i={i}
-                    p={p}
-                    disabled={loading || j < messages.length - 1}
-                    onAdd={() => change(i.dish_id, i.quantity, "add")}
-                  />
-                ))}
-              </div>
-            ))}
-            {matches.map((i) => (
-              <Choice
-                key={i.dish_id}
-                i={i}
-                p={p}
-                disabled={loading}
-                onAdd={() => change(i.dish_id, i.quantity, "add")}
-              />
-            ))}
+            {messages.map((m, j) =>
+              m.role === "user" ? (
+                <div className="msg user" key={j}>
+                  <span className="sr-only">You: </span>
+                  <p lang={lang(m.text)}>{m.text}</p>
+                </div>
+              ) : (
+                <div className="msg genie" key={j}>
+                  <p className="who">Genie</p>
+                  {m.trace && <Steps trace={m.trace} />}
+                  {j === last && loading && !m.text && !m.trace?.length && (
+                    <p className="thinking">
+                      <span className="pulse" aria-hidden /> Thinking…
+                    </p>
+                  )}
+                  {m.text && !(j === last && preview?.question === m.text) && (
+                    <p className="said" lang={lang(m.text)}>
+                      {m.text}
+                    </p>
+                  )}
+                  {m.items && m.items.length > 0 && (
+                    <div className="choices">
+                      {m.items.map((i) => (
+                        <Choice
+                          key={i.dish_id}
+                          i={i}
+                          p={p}
+                          disabled={loading || j < last}
+                          onAdd={() => change(i.dish_id, i.quantity, "add")}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ),
+            )}
+            {matches.length > 0 && (
+              <section className="msg genie" aria-label="Menu results">
+                <p className="who">Menu</p>
+                <div className="choices">
+                  {matches.map((i) => (
+                    <Choice
+                      key={i.dish_id}
+                      i={i}
+                      p={p}
+                      disabled={loading}
+                      onAdd={() => change(i.dish_id, i.quantity, "add")}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
             {favorite && !cart?.items.length && !preview && (
               <section className="usual" aria-label="Your usual">
-                <div className="row">
-                  <strong>Your usual?</strong>
-                  <button onClick={() => setFavorite(null)}>Not now</button>
+                <div className="usual-head">
+                  <p className="eyebrow">
+                    <RotateCcw size={15} aria-hidden /> Your usual?
+                  </p>
+                  <button className="text" onClick={() => setFavorite(null)}>
+                    Not now
+                  </button>
                 </div>
-                <small>
+                <p>
                   From your completed orders, with today’s price and your
                   current restrictions. Nothing is ordered until you confirm.
-                </small>
+                </p>
                 <Choice
                   i={favorite}
                   p={p}
@@ -515,70 +648,34 @@ function Genie({
               </section>
             )}
             {preview && (
-              <article className="quote" tabIndex={-1}>
-                <strong>
-                  {preview.stage === 2
-                    ? "Final confirmation"
-                    : "Review your order"}{" "}
-                  · {preview.items[0].restaurant.name}
-                </strong>
-                {preview.items.map((i) => (
-                  <div className="row" key={i.dish_id}>
-                    <p>
-                      {i.quantity} × {i.name}
-                    </p>
-                    <b>{money(i.line_total)}</b>
-                  </div>
-                ))}
-                <small>
-                  Fees ₹0 · {preview.destination} · {preview.eta_minutes} min ·{" "}
-                  {source(preview.location_source)}
-                </small>
-                <h3>{preview.question}</h3>
-                <div className="row">
+              <Quote
+                preview={preview}
+                loading={loading}
+                decide={(yes) => turn(yes ? "Yes" : "No")}
+              />
+            )}
+            {decision && (
+              <div
+                className="decision"
+                role="group"
+                aria-labelledby="decision-note"
+              >
+                <p id="decision-note">
+                  <SlidersHorizontal size={17} aria-hidden /> Your limits stay
+                  as they are unless you allow this.
+                </p>
+                <div className="actions">
                   <button disabled={loading} onClick={() => turn("No")}>
-                    Decline
+                    {decision[0]}
                   </button>
                   <button
-                    disabled={loading}
                     className="primary"
+                    disabled={loading}
                     onClick={() => turn("Yes")}
                   >
-                    <Check size={18} />
-                    {preview.total > 2000 && preview.stage === 1
-                      ? "Continue"
-                      : "Confirm"}{" "}
-                    {money(preview.total)}
+                    {decision[1]}
                   </button>
                 </div>
-              </article>
-            )}
-            {session?.budgetQuestion && (
-              <div className="row">
-                <button disabled={loading} onClick={() => turn("No")}>
-                  Keep limit
-                </button>
-                <button
-                  className="primary"
-                  disabled={loading}
-                  onClick={() => turn("Yes")}
-                >
-                  Approve new limit
-                </button>
-              </div>
-            )}
-            {session?.adjustQuestion && (
-              <div className="row">
-                <button disabled={loading} onClick={() => turn("No")}>
-                  Keep my limits
-                </button>
-                <button
-                  className="primary"
-                  disabled={loading}
-                  onClick={() => turn("Yes")}
-                >
-                  Allow this change
-                </button>
               </div>
             )}
             {orders
@@ -589,6 +686,7 @@ function Genie({
                 <Tracking
                   key={o.order_id}
                   value={o}
+                  loading={loading}
                   onUpdate={onUpdate}
                   cancel={() =>
                     turn("Cancel my order", {
@@ -599,21 +697,59 @@ function Genie({
                 />
               ))}
           </div>
-          <footer>
+          <div className="dock">
+            <div className="sr-only" aria-live="polite">
+              {said}
+            </div>
             {error && (
-              <p role="alert">
-                {error}{" "}
-                <button onClick={() => void action(refresh)}>Refresh</button>
+              <p role="alert" className="alert">
+                <span>{error}</span>{" "}
+                <button className="text" onClick={() => void action(refresh)}>
+                  Refresh
+                </button>
               </p>
             )}
             {!live && (
-              <small>
-                Live chat needs a Gemini key. You can still browse and order
-                from the menu.
-              </small>
+              <p className="note">
+                Live chat needs a Gemini key. You can still search the menu and
+                order.
+              </p>
+            )}
+            {limits.length > 0 && (
+              <div
+                className="limits"
+                role="group"
+                aria-labelledby="limits-title"
+              >
+                <span id="limits-title">Limits for this order</span>
+                <ul>
+                  {limits.map((c, k) => (
+                    <li key={c.limit + (c.allergen ?? "")}>
+                      <button
+                        disabled={loading || !cart}
+                        aria-label={"Remove limit: " + c.label}
+                        onClick={() => {
+                          refocus.current = k;
+                          turn(`Remove “${c.label}”`, {
+                            action: "relax",
+                            limit: c.limit,
+                            allergen: c.allergen,
+                            expected_version: cart?.version,
+                          });
+                        }}
+                      >
+                        {c.label}
+                        <X size={15} aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             <form
               className="search"
+              role="search"
+              aria-label="Find dishes"
               onSubmit={(e) => {
                 e.preventDefault();
                 void action(async () => {
@@ -627,13 +763,18 @@ function Genie({
                 });
               }}
             >
+              <Search size={18} aria-hidden />
               <input
+                id="menu-search"
                 aria-label="Search menu"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search dishes or restaurants"
+                placeholder="Dish, restaurant or cuisine"
+                enterKeyHint="search"
               />
-              <button disabled={loading || !session}>Search menu</button>
+              <button className="quiet" disabled={loading || !session}>
+                Search
+              </button>
             </form>
             {live && dictation.listening && (
               <small className="listening" role="status">
@@ -644,10 +785,11 @@ function Genie({
             {live && (
               <div className="composer">
                 <textarea
+                  id="composer"
                   aria-label="Message Genie"
-                  rows={2}
+                  rows={1}
                   ref={composer}
-                  placeholder="Tell Genie what you’re craving…"
+                  placeholder="What are you craving?"
                   maxLength={1500}
                   value={draft}
                   onChange={(e) => {
@@ -665,179 +807,243 @@ function Genie({
                     }
                   }}
                 />
-                {canSpeak && (
-                  <button
-                    aria-label={
-                      aloud ? "Mute read-aloud" : "Read replies aloud"
-                    }
-                    aria-pressed={aloud}
-                    title={aloud ? "Mute read-aloud" : "Read replies aloud"}
-                    onClick={() => readAloud(!aloud)}
-                  >
-                    {aloud ? <Volume2 size={18} /> : <VolumeX size={18} />}
-                  </button>
-                )}
-                {engine && (
-                  <button
-                    aria-label={
-                      dictation.listening ? "Stop listening" : "Speak to Genie"
-                    }
-                    aria-pressed={dictation.listening}
-                    title={
-                      dictation.listening ? "Stop listening" : "Speak to Genie"
-                    }
-                    className={dictation.listening ? "listening" : undefined}
-                    disabled={loading || !session}
-                    onClick={() =>
-                      dictation.listening
-                        ? dictation.stop()
-                        : (fail(""), dictation.start(draft))
-                    }
-                  >
-                    <Mic size={18} />
-                  </button>
-                )}
-                {abort.current ? (
-                  <button
-                    aria-label="Stop response"
-                    onClick={() => abort.current?.abort()}
-                  >
-                    <Square size={18} />
-                  </button>
-                ) : (
-                  <button
-                    aria-label="Send message"
-                    className="primary"
-                    disabled={loading || !draft.trim() || !session}
-                    onClick={send}
-                  >
-                    <ArrowUp />
-                  </button>
-                )}
+                <div className="tools">
+                  {canSpeak && (
+                    <button
+                      className="icon"
+                      aria-label={
+                        aloud ? "Mute read-aloud" : "Read replies aloud"
+                      }
+                      aria-pressed={aloud}
+                      title={aloud ? "Mute read-aloud" : "Read replies aloud"}
+                      onClick={() => readAloud(!aloud)}
+                    >
+                      {aloud ? (
+                        <Volume2 size={20} aria-hidden />
+                      ) : (
+                        <VolumeX size={20} aria-hidden />
+                      )}
+                    </button>
+                  )}
+                  {engine && (
+                    <button
+                      aria-label={
+                        dictation.listening
+                          ? "Stop listening"
+                          : "Speak to Genie"
+                      }
+                      aria-pressed={dictation.listening}
+                      title={
+                        dictation.listening
+                          ? "Stop listening"
+                          : "Speak to Genie"
+                      }
+                      className={
+                        "icon" + (dictation.listening ? " listening" : "")
+                      }
+                      disabled={loading || !session}
+                      onClick={() =>
+                        dictation.listening
+                          ? dictation.stop()
+                          : (fail(""), dictation.start(draft))
+                      }
+                    >
+                      <Mic size={20} aria-hidden />
+                    </button>
+                  )}
+                  {abort.current ? (
+                    <button
+                      className="icon send"
+                      aria-label="Stop response"
+                      onClick={() => abort.current?.abort()}
+                    >
+                      <Square size={16} fill="currentColor" aria-hidden />
+                    </button>
+                  ) : (
+                    <button
+                      aria-label="Send message"
+                      className="icon send primary"
+                      disabled={loading || !draft.trim() || !session}
+                      onClick={send}
+                    >
+                      <ArrowUp size={20} aria-hidden />
+                    </button>
+                  )}
+                </div>
               </div>
             )}
-            <button
-              ref={bag}
-              className="mobile primary"
-              onClick={() => show(true)}
-            >
-              <ShoppingBag size={18} /> Cart ({n}) · {money(cart?.total ?? 0)}
-            </button>
-          </footer>
+            {live && (
+              <small className="hint">
+                Enter sends · Shift + Enter adds a line · Genie asks before
+                ordering
+              </small>
+            )}
+            {n > 0 && (
+              <button
+                ref={bag}
+                className="cartbar primary"
+                onClick={() => show(true)}
+              >
+                <ShoppingBag size={19} aria-hidden />
+                <span>Cart ({n})</span>
+                <span className="sum">{money(cart?.total ?? 0)}</span>
+                <span className="go">
+                  View <ArrowRight size={17} aria-hidden />
+                </span>
+              </button>
+            )}
+          </div>
         </section>
-        {mobile && (
-          <button className="shade" aria-label="Dismiss cart" onClick={close} />
+        {sheetOpen && (
+          <button
+            className="shade"
+            aria-label="Dismiss cart"
+            tabIndex={-1}
+            onClick={close}
+          />
         )}
         <aside
-          className={mobile ? "shown" : ""}
+          className={"cart" + (sheetOpen ? " shown" : "")}
           ref={sheet}
+          aria-labelledby="cart-title"
+          role={sheetOpen ? "dialog" : undefined}
+          aria-modal={sheetOpen || undefined}
           onKeyDown={(e) => {
             if (e.key === "Escape") close();
           }}
         >
-          <div className="row">
-            <h2>Your cart</h2>
-            <button className="mobile" aria-label="Close cart" onClick={close}>
-              <X size={20} />
+          <div className="cart-head">
+            <h2 id="cart-title">Your order</h2>
+            <button
+              className="icon close"
+              aria-label="Close cart"
+              onClick={close}
+            >
+              <X size={20} aria-hidden />
             </button>
           </div>
           {!cart ? (
-            <p>Loading cart…</p>
+            <p className="note">Loading your cart…</p>
+          ) : !cart.items.length ? (
+            <div className="cart-empty">
+              <ShoppingBag size={28} aria-hidden />
+              <p>
+                <strong>Nothing here yet</strong>
+              </p>
+              <p>Ask Genie or search the menu, then add a dish.</p>
+            </div>
           ) : (
             <>
-              {!cart.items.length ? (
-                <div className="blank">
-                  <ShoppingBag size={32} />
-                  <strong>Your cart is empty</strong>
-                  <p>Add a dish to see your total here.</p>
-                </div>
-              ) : (
-                <>
-                  <p>{cart.items[0].restaurant.name}</p>
-                  {cart.items.map((i) => (
-                    <article key={i.dish_id} className="line">
-                      <div className="row">
-                        <strong>{i.name}</strong>
-                        <b>{money(i.line_total)}</b>
-                      </div>
-                      <div className="row">
-                        <div className="quantity">
-                          <button
-                            disabled={loading || i.quantity === 1}
-                            aria-label={"Decrease " + i.name}
-                            onClick={() => change(i.dish_id, i.quantity - 1)}
-                          >
-                            <Minus size={14} />
-                          </button>
-                          {i.quantity}
-                          <button
-                            disabled={loading || i.quantity >= 99}
-                            aria-label={"Increase " + i.name}
-                            onClick={() => change(i.dish_id, i.quantity + 1)}
-                          >
-                            <Plus size={14} />
-                          </button>
-                        </div>
+              <p className="from">
+                From <strong>{cart.items[0].restaurant.name}</strong>
+              </p>
+              <ul className="lines">
+                {cart.items.map((i) => (
+                  <li key={i.dish_id} className="line">
+                    <div className="line-top">
+                      <span className="what">
+                        <Diet type={i.veg_type} />
+                        <span>{i.name}</span>
+                      </span>
+                      <b className="amount">{money(i.line_total)}</b>
+                    </div>
+                    <div className="line-bottom">
+                      <div className="quantity">
                         <button
-                          disabled={loading}
-                          aria-label={"Remove " + i.name}
-                          onClick={() => change(i.dish_id, 0, "remove")}
+                          disabled={loading || i.quantity === 1}
+                          aria-label={"Decrease " + i.name}
+                          onClick={() => change(i.dish_id, i.quantity - 1)}
                         >
-                          <Trash2 size={16} />
+                          <Minus size={16} aria-hidden />
+                        </button>
+                        <span className="count">
+                          <span className="sr-only">Quantity </span>
+                          {i.quantity}
+                        </span>
+                        <button
+                          disabled={loading || i.quantity >= 99}
+                          aria-label={"Increase " + i.name}
+                          onClick={() => change(i.dish_id, i.quantity + 1)}
+                        >
+                          <Plus size={16} aria-hidden />
                         </button>
                       </div>
-                    </article>
-                  ))}
-                  <div className="row">
-                    <p>Subtotal</p>
-                    {money(cart.subtotal)}
-                  </div>
-                  <div className="row">
-                    <p>Delivery & taxes</p>
-                    {money(cart.fees)}
-                  </div>
-                  <div className="row">
-                    <h3>Total</h3>
-                    <strong aria-live="polite">{money(cart.total)}</strong>
-                  </div>
-                  <small>
-                    {money(cart.headroom)} left · {cart.eta_minutes} min ·{" "}
-                    {source(cart.location_source)}
-                  </small>
-                  {cart.issues.length > 0 && (
-                    <p role="alert">
-                      Remove conflicting items or update preferences.{" "}
-                      {cart.issues.join(", ").replaceAll("_", " ")}
-                    </p>
-                  )}
-                  <button
-                    className="primary"
-                    disabled={loading || !!cart.issues.length}
-                    onClick={() => {
-                      if (preview) {
-                        show(false);
-                        document.querySelector<HTMLElement>(".quote")?.focus();
-                      } else
-                        turn("Review my order", {
-                          action: "preview",
-                          expected_version: cart.version,
-                        });
+                      <small>{money(i.unit_price)} each</small>
+                      <button
+                        className="icon remove"
+                        disabled={loading}
+                        aria-label={"Remove " + i.name}
+                        onClick={() => change(i.dish_id, 0, "remove")}
+                      >
+                        <Trash2 size={18} aria-hidden />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <dl className="sums">
+                <div>
+                  <dt>Subtotal</dt>
+                  <dd>{money(cart.subtotal)}</dd>
+                </div>
+                <div>
+                  <dt>Delivery and taxes</dt>
+                  <dd>{money(cart.fees)}</dd>
+                </div>
+                <div className="total">
+                  <dt>Total</dt>
+                  <dd aria-live="polite">{money(cart.total)}</dd>
+                </div>
+              </dl>
+              <div className="limit">
+                <div className="meter" aria-hidden>
+                  <span
+                    style={{
+                      inlineSize:
+                        Math.min(100, (cart.total / cart.budget) * 100) + "%",
                     }}
-                  >
-                    Review order
-                  </button>
-                </>
-              )}
-              <div className="preferences">
+                  />
+                </div>
                 <small>
-                  {p.diet} · {money(p.budget)} budget{" "}
-                  {p.allergens.length
-                    ? "· Exclude " + p.allergens.join(", ")
-                    : ""}
+                  {money(cart.headroom)} left of your {money(cart.budget)} limit
+                  · about {cart.eta_minutes} min ({source(cart.location_source)}
+                  )
                 </small>
               </div>
+              {cart.issues.length > 0 && (
+                <p role="alert" className="alert">
+                  Remove conflicting items or update preferences:{" "}
+                  {cart.issues.join(", ").replaceAll("_", " ")}.
+                </p>
+              )}
+              <button
+                className="primary block"
+                disabled={loading || !!cart.issues.length}
+                onClick={() => {
+                  if (preview) {
+                    show(false);
+                    document.querySelector<HTMLElement>(".quote")?.focus();
+                  } else
+                    turn("Review my order", {
+                      action: "preview",
+                      expected_version: cart.version,
+                    });
+                }}
+              >
+                Review order
+              </button>
             </>
           )}
+          <section className="keeps" aria-labelledby="keeps-title">
+            <h3 id="keeps-title">Genie always keeps to</h3>
+            <Rules
+              p={p}
+              edit={() => {
+                close();
+                preferences();
+              }}
+            />
+          </section>
         </aside>
       </main>
     </>
@@ -860,12 +1066,34 @@ function App() {
     return () => window.removeEventListener("expired", expired);
   }, []);
   if (profile === undefined)
-    return <p role="status">{error || "Opening Twiggy…"}</p>;
+    return (
+      <p role="status" className="opening">
+        {error || "Opening Twiggy…"}
+      </p>
+    );
   return profile ? (
     <Genie p={profile} update={update} signout={() => update(null)} />
   ) : (
     <div className="entry">
-      <Account saved={update} />
+      <header className="entry-brand">
+        <Logo />
+        <p className="intro-title">
+          Say what you feel like eating. Genie orders only what fits your rules.
+        </p>
+        <p className="intro-sub">
+          Your diet, allergies and budget are checked by the ordering service on
+          every dish, not left to the AI. Ask in English or Hinglish.
+        </p>
+      </header>
+      <main className="entry-main">
+        <Account saved={update} />
+      </main>
+      <aside className="entry-example" aria-labelledby="sample-title">
+        <Sample />
+      </aside>
+      <footer className="entry-fine">
+        A simulated service: no payment is taken and nothing is delivered.
+      </footer>
     </div>
   );
 }

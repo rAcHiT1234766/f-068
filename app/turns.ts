@@ -20,6 +20,7 @@ import {
   type Result,
 } from "./tools.ts";
 import {
+  allergen,
   constraints,
   did,
   quantity,
@@ -87,9 +88,93 @@ const turn = z.strictObject({
         quantity: quantity.optional(),
       }),
       z.strictObject({ action: z.literal("cancel"), order_id: z.uuid() }),
+      z.strictObject({
+        action: z.literal("reorder"),
+        order_id: z.uuid(),
+        expected_version: version,
+      }),
+      z.strictObject({
+        action: z.literal("relax"),
+        limit: z.enum([
+          "diet",
+          "max_total",
+          "max_eta_minutes",
+          "spice",
+          "allergen",
+        ]),
+        allergen: allergen.optional(),
+        expected_version: version,
+      }),
     ])
     .optional(),
 });
+type Relax = { limit: string; allergen?: string };
+// One temporary limit removed; every other limit is kept as it was.
+function without(r: Limits, { limit, allergen }: Relax): Limits {
+  const next = { ...r };
+  if (limit === "spice") {
+    delete next.min_spice;
+    delete next.max_spice;
+  } else if (limit === "allergen")
+    next.exclude_allergens = (r.exclude_allergens ?? []).filter(
+      (a) => a !== allergen,
+    );
+  else delete next[limit as "diet" | "max_total" | "max_eta_minutes"];
+  return next;
+}
+function holds(r: Limits, { limit, allergen }: Relax) {
+  if (limit === "spice")
+    return r.min_spice !== undefined || r.max_spice !== undefined;
+  if (limit === "allergen")
+    return (r.exclude_allergens ?? []).some((a) => a === allergen);
+  return r[limit as "diet" | "max_total" | "max_eta_minutes"] !== undefined;
+}
+const dietLimit = {
+  jain: "Jain-only",
+  veg: "vegetarian-only",
+  eggetarian: "vegetarian-or-egg",
+  nonveg: "diet",
+} as const;
+function named(r: Limits, { limit, allergen }: Relax) {
+  if (limit === "max_total") return `the ₹${r.max_total} order limit`;
+  if (limit === "max_eta_minutes")
+    return `the ${r.max_eta_minutes}-minute delivery limit`;
+  if (limit === "diet") return `the ${dietLimit[r.diet ?? "nonveg"]} limit`;
+  if (limit === "allergen")
+    return `the “no ${String(allergen).replaceAll("_", " ")}” limit`;
+  return "the spice limit";
+}
+// A past dish is skipped, with the service's reason, when it no longer fits.
+const blocks = new Set([
+  "ALLERGEN_CONFLICT",
+  "DIET_CONFLICT",
+  "SPICE_CONFLICT",
+  "ETA_CONFLICT",
+  "RESTAURANT_CLOSED",
+  "BUDGET_EXCEEDED",
+  "CITY_MISMATCH",
+]);
+type Search = {
+  tool: "search_restaurants" | "get_menu";
+  query?: string;
+  cuisine?: string;
+  restaurant_name?: string;
+  restaurant_id?: string;
+  quantity?: number;
+};
+// The text filters of the latest search, so removing a limit can repeat it.
+function lastSearch(tool: Search["tool"], args: Record<string, unknown>) {
+  const pick = (k: string) =>
+    typeof args[k] === "string" ? (args[k] as string) : undefined;
+  return {
+    tool,
+    query: pick("query"),
+    cuisine: pick("cuisine"),
+    restaurant_name: pick("restaurant_name"),
+    restaurant_id: tool === "get_menu" ? pick("restaurant_id") : undefined,
+    quantity: typeof args.quantity === "number" ? args.quantity : undefined,
+  } satisfies Search;
+}
 type Trace = { name: Tool; ms: number; summary: string };
 type Message = {
   role: "user" | "assistant";
@@ -106,6 +191,7 @@ type State = {
   pending?: Pending;
   rules?: Limits;
   options?: Item[];
+  search?: Search;
   budget?: {
     question: string;
     max: number;
@@ -155,7 +241,29 @@ function gate(row: { id: string; revision: number; state: State }) {
     preview: row.state.pending?.preview,
     budgetQuestion: row.state.budget?.question,
     adjustQuestion: row.state.adjust?.question,
+    // Temporary limits for this order; saved preferences apply on top.
+    rules: row.state.rules ?? {},
   };
+}
+// Removes one temporary limit from the cart after the user taps it away.
+async function drop(owner: string, version: number, relax: Relax) {
+  return tx(async (c) => {
+    const {
+      rows: [cart],
+    } = await c.query(
+      "SELECT restrictions FROM carts WHERE owner=$1 AND version=$2 FOR UPDATE",
+      [owner, version],
+    );
+    if (!cart) throw new Problem("CART_CHANGED", "Refresh and try again.");
+    await c.query(
+      "UPDATE carts SET restrictions=$3::jsonb,version=version+1 WHERE owner=$1 AND version=$2",
+      [owner, version, JSON.stringify(without(cart.restrictions, relax))],
+    );
+    await c.query(
+      "UPDATE confirmations SET consumed=$2 WHERE owner=$1 AND consumed IS NULL",
+      [owner, clock.now()],
+    );
+  });
 }
 // Loosens saved order limits only after an explicit approval of this exact change.
 async function loosen(owner: string, version: number, patch: Limits) {
@@ -273,6 +381,8 @@ export function conversationRoutes(app: Express, model?: StartModel) {
           ) as Result<T>;
           summary = summarize(data);
           if (name === "add_to_cart") emit("cart_updated", { cart: data });
+          if (name === "search_restaurants" || name === "get_menu")
+            state.search = lastSearch(name, args);
           return data;
         } catch (e) {
           if (e instanceof Problem) summary = e.code;
@@ -307,6 +417,7 @@ export function conversationRoutes(app: Express, model?: StartModel) {
         else {
           state.rules = {};
           state.options = [];
+          delete state.search;
           say(tr("Your cart is empty.", "Aapka cart khali hai."));
         }
       }
@@ -366,6 +477,99 @@ export function conversationRoutes(app: Express, model?: StartModel) {
         });
         emit("order_updated", { order });
         say(tr("Your order was cancelled.", "Aapka order cancel ho gaya."));
+      } else if (control?.action === "reorder") {
+        // Today's prices and today's rules decide; the usual preview and
+        // approval still stand between this and a placed order.
+        const cart = await invoke("view_cart", {});
+        if (cart.version !== control.expected_version)
+          throw new Problem("CART_CHANGED", "Refresh and try again.");
+        if (cart.items.length)
+          throw new Problem(
+            "CART_NOT_EMPTY",
+            "Your cart already has dishes. Review or remove them before ordering again.",
+          );
+        const past = await invoke("track_order", {
+          order_id: control.order_id,
+        });
+        const lines = past.receipt.items;
+        if (lines.length > 7)
+          throw new Problem(
+            "TOO_MANY_DISHES",
+            "That order has too many dishes to repeat at once. Add them from the menu.",
+          );
+        let current = cart;
+        const skipped: string[] = [];
+        for (const line of lines)
+          try {
+            current = await invoke("add_to_cart", {
+              operation: "add",
+              dish_id: line.dish_id,
+              quantity: line.quantity,
+              expected_version: current.version,
+              order_constraints: state.rules,
+              request_id: randomUUID(),
+            });
+          } catch (e) {
+            if (!(e instanceof Problem) || !blocks.has(e.code)) throw e;
+            skipped.push(`Skipped ${line.name}. ${e.message}`);
+          }
+        state.rules = current.order_constraints;
+        state.options = [];
+        const number = past.order_id.slice(0, 8);
+        const added = current.items.length;
+        if (!added)
+          say(
+            [
+              ...skipped,
+              `Nothing from order #${number} can be ordered now. Your cart is unchanged.`,
+            ].join(" "),
+          );
+        else {
+          say(
+            [
+              `Added ${added === 1 ? "1 dish" : added + " dishes"} from order #${number} at today’s prices.`,
+              ...skipped,
+              "",
+            ].join(" "),
+          );
+          await review(current);
+        }
+      } else if (control?.action === "relax") {
+        const relax = { limit: control.limit, allergen: control.allergen };
+        if (relax.limit === "allergen" && !relax.allergen)
+          throw new Problem("INVALID_INPUT", "Choose the limit to remove.");
+        const cart = await invoke("view_cart", {});
+        if (cart.version !== control.expected_version)
+          throw new Problem("CART_CHANGED", "Refresh and try again.");
+        const before = combine(cart.order_constraints, state.rules ?? {});
+        // Only this conversation's limits change. Saved preferences are
+        // applied by the service on every search and order regardless.
+        state.rules = without(before, relax);
+        if (holds(cart.order_constraints, relax))
+          await drop(owner, cart.version, relax);
+        const last: Search = state.search ?? { tool: "search_restaurants" };
+        const { tool, restaurant_id, ...text } = last;
+        const found =
+          tool === "get_menu" && restaurant_id
+            ? await invoke("get_menu", {
+                ...text,
+                restaurant_id,
+                order_constraints: state.rules,
+                limit: 3,
+              })
+            : await invoke("search_restaurants", {
+                ...text,
+                order_constraints: state.rules,
+                limit: 3,
+              });
+        state.options = reply.items = found.items;
+        emit("candidates", { items: found.items });
+        say(
+          `Removed ${named(before, relax)}. Your saved preferences still apply. ` +
+            (found.items.length
+              ? "Here are the top matches with your other limits."
+              : found.message),
+        );
       } else if (control?.action === "cart") {
         const { operation, dish_id, quantity, expected_version } = control;
         const params = { operation, dish_id, quantity, expected_version };
@@ -480,6 +684,7 @@ export function conversationRoutes(app: Express, model?: StartModel) {
             emit("order_placed", { order });
             state.rules = {};
             state.options = [];
+            delete state.search;
             const number = order.order_id.slice(0, 8);
             say(
               tr(

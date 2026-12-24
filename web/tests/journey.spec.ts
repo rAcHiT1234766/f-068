@@ -23,13 +23,13 @@ test("account, menu, edit, explicit checkout and live tracking", async ({
   const search = page.getByLabel("Search menu");
   await search.fill("Mysore Masala Dosa");
   await search.press("Enter");
-  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await page.getByRole("button", { name: /^Add / }).first().click();
   const bag = page.getByRole("button", { name: /Cart \(/ });
   if (mobile) await bag.click();
   const plus = page.getByRole("button", { name: /Increase Mysore/ });
   await plus.click();
   if (mobile) await bag.click();
-  await expect(page.locator(".quantity")).toHaveText("2");
+  await expect(page.locator(".quantity")).toHaveText("Quantity 2");
   await page.getByRole("button", { name: "Review order" }).click();
   await expect(page.locator(".quote")).toBeVisible();
   expect(
@@ -41,11 +41,13 @@ test("account, menu, edit, explicit checkout and live tracking", async ({
     animations: "disabled",
   });
   await page.getByRole("button", { name: /Confirm ₹/ }).click();
-  await expect(page.locator(".tracking")).toContainText("PLACED");
+  const tracking = page.locator(".tracking");
+  await expect(tracking).toHaveAttribute("data-status", "PLACED");
   await page.reload();
-  await expect(page.locator(".tracking")).toContainText("ACCEPTED", {
+  await expect(tracking).toHaveAttribute("data-status", "ACCEPTED", {
     timeout: 22000,
   });
   await page.getByRole("button", { name: "Cancel order" }).click();
-  await expect(page.locator(".tracking")).toContainText("CANCELLED");
+  await expect(tracking).toHaveAttribute("data-status", "CANCELLED");
+  await expect(tracking.getByRole("heading")).toHaveText("Cancelled");
 });

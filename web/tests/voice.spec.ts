@@ -119,7 +119,7 @@ test("read-aloud speaks the total and a spoken yes cannot confirm checkout", asy
   const search = page.getByLabel("Search menu");
   await search.fill("Mysore Masala Dosa");
   await search.press("Enter");
-  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await page.getByRole("button", { name: /^Add / }).first().click();
   if (info.project.name === "phone")
     await page.getByRole("button", { name: /Cart \(/ }).click();
   await page.getByRole("button", { name: "Review order" }).click();

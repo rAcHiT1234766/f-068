@@ -88,17 +88,17 @@ export function render(s: Summary, rows: Row[]) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Genie live evaluation</title>
 <style>
-:root{--red:#bd3b16;--green:#126045;--amber:#8a5a00;--gray:#68615a;--line:#e3dfd6;--bg:#fbf8f3;--card:#fff;--text:#231f1c}
-@media (prefers-color-scheme:dark){:root{--green:#5cc49a;--amber:#e0b050;--red:#ff8a65;--gray:#b7aea6;--line:#3a3532;--bg:#191716;--card:#24211f;--text:#f2ede8}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}h1{font-size:26px;margin:0 0 4px}a{color:var(--red)}
-.meta,small,summary{color:var(--gray);font-size:13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}.stat span{display:block;color:var(--gray);font-size:13px}.stat b{display:block;font-size:24px;margin:2px 0}
-ul{padding:0;list-style:none}li{margin:6px 0}.badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;border:1px solid currentColor;text-transform:capitalize;white-space:nowrap}
+:root{color-scheme:light dark;--link:#0b566e;--red:#a8261b;--green:#1c6b44;--amber:#7a4e00;--gray:#43504e;--line:#dcdcd3;--bg:#f4f3ee;--card:#fff;--text:#13201f;--focus:#1a56db}
+@media (prefers-color-scheme:dark){:root{--link:#8fd0e2;--red:#ff8a7a;--green:#86d9a6;--amber:#f3c86e;--gray:#bccbc8;--line:#293836;--bg:#0d1514;--card:#152020;--text:#e8f1ef;--focus:#8ab4f8}}
+*{box-sizing:border-box}html{font-size:100%}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.55 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:70rem;margin:0 auto;padding:1.5rem 1rem 3rem}h1{font:600 1.75rem/1.2 Georgia,"Fraunces",serif;letter-spacing:-.01em;margin:0 0 .25rem}a{color:var(--link);text-underline-offset:.2em}:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.meta,small,summary{color:var(--gray);font-size:.875rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.75rem;margin:1.25rem 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:.875rem;padding:.875rem}.stat span{display:block;color:var(--gray);font-size:.875rem}.stat b{display:block;font-size:1.5rem;margin:.125rem 0}
+ul{padding:0;list-style:none}li{margin:.375rem 0}.badge{display:inline-block;border-radius:999px;padding:.05rem .6rem;font-size:.8125rem;font-weight:700;border:1px solid currentColor;text-transform:capitalize;white-space:nowrap}
 .passed{color:var(--green)}.manual_review{color:var(--amber)}.safe_unavailable,.unexercised{color:var(--gray)}.provider_error,.failed{color:var(--red)}
-.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}table{border-collapse:collapse;width:100%;min-width:760px}
-th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}td:nth-child(3),td:nth-child(5){white-space:nowrap}th{font-size:13px;color:var(--gray);font-weight:600}td small{display:block}
-summary{cursor:pointer}code{font-size:13px}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:.875rem}table{border-collapse:collapse;width:100%;min-width:48rem}
+th,td{text-align:left;vertical-align:top;padding:.625rem .75rem;border-bottom:1px solid var(--line)}td:nth-child(3),td:nth-child(5){white-space:nowrap}th{font-size:.875rem;color:var(--gray);font-weight:700}td small{display:block}
+summary{cursor:pointer;min-height:1.5rem}code{font-size:.875rem}
 </style></head><body><main>
 <h1>Genie live evaluation</h1>
 <p class="meta">${esc(s.attempted)} original intents · <code>${esc(s.model)}</code> · ${esc(s.date.slice(0, 10))} · commit <code>${esc(s.commit.slice(0, 7) + s.commit.slice(40))}</code> · <a href="/evals/live.jsonl">raw report</a> · <a href="/evals/live.summary.json">summary</a></p>
