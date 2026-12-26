@@ -91,7 +91,7 @@ def run():
             ],
         )
     ]
-    # Two 20 s attempts per round must fit inside the 50 s turn deadline in turns.ts.
+    # Two 20 s attempts per round must fit inside the 50 s deadline in conversation/routes.ts.
     with genai.Client(
         api_key=os.environ["GEMINI_API_KEY"],
         http_options=types.HttpOptions(

@@ -1,7 +1,7 @@
-import { db } from "./db.ts";
-import type { Invoke } from "./turns.ts";
-import type { Limits } from "./validation.ts";
-import type { Item } from "./tools.ts";
+import { db } from "../db.ts";
+import type { Limits } from "../validation.ts";
+import type { Invoke, Item } from "./tools.ts";
+
 export async function usual(
   owner: string,
   invoke: Invoke,

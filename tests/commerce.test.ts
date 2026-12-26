@@ -5,8 +5,8 @@ import { dataset } from "../scripts/data.ts";
 import { seed } from "../scripts/seed.ts";
 import { profile } from "../app/validation.ts";
 import { clock, db, tx } from "../app/db.ts";
-import { run } from "../app/commerce.ts";
-import type { Tool } from "../app/tools.ts";
+import { run } from "../app/commerce/service.ts";
+import type { Tool } from "../app/commerce/tools.ts";
 const ids: string[] = [];
 const base = { city: "Bengaluru", diet: "veg", budget: 700 };
 const user = async (updates: object = {}) =>

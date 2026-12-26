@@ -1,10 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { intent, extract, generic, hinglish } from "../app/language.ts";
-import { clockTime, named } from "../app/meals.ts";
+import {
+  intent,
+  extract,
+  generic,
+  hinglish,
+} from "../app/conversation/language.ts";
+import { clockTime, named } from "../app/conversation/meals.ts";
 import { meal, rank, suits } from "../shared/meals.ts";
-import type { Item } from "../app/tools.ts";
-import { combine, effective, travel } from "../app/policy.ts";
+import type { Item } from "../app/commerce/tools.ts";
+import { combine, effective, travel } from "../app/commerce/policy.ts";
 import { profile } from "../app/validation.ts";
 test("an edit or negative cannot approve an order", () => {
   for (const text of [

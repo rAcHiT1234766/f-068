@@ -1,4 +1,4 @@
-import { indiaMinutes, type Meal } from "../shared/meals.ts";
+import { indiaMinutes, type Meal } from "../../shared/meals.ts";
 
 /** Separate from the commerce clock so tests can set the hour without moving order times. */
 export const mealClock = { now: () => new Date() };
@@ -11,6 +11,7 @@ export function named(message: string): Meal | undefined {
   if (/\b(late[- ]night|midnight)\b/.test(s)) return "late night";
   if (/\b(snack|snacks|evening)\b/.test(s)) return "snack";
 }
+
 export function clockTime(now: Date) {
   const m = indiaMinutes(now),
     h = Math.floor(m / 60);

@@ -1,13 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { RequestOptions } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import type { Express } from "express";
-import { principal } from "./auth.ts";
-import { Problem, mcpURL } from "./db.ts";
-import { input, output, descriptions, type Tool } from "./tools.ts";
-import { run } from "./commerce.ts";
+import { principal } from "../credentials.ts";
+import { Problem } from "../problem.ts";
+import { input, output, descriptions, type Tool } from "../commerce/tools.ts";
+import { run } from "../commerce/service.ts";
+
 export function mcpRoute(app: Express) {
   app.all("/mcp", async (req, res) => {
     const { owner } = await principal(req, true);
@@ -59,18 +57,4 @@ export function mcpRoute(app: Express) {
     await server.connect(transport);
     await transport.handleRequest(req, res, req.body);
   });
-}
-export async function connect(
-  raw: string,
-  url = mcpURL,
-  options?: RequestOptions,
-) {
-  const client = new Client({ name: "Genie", version: "1.0.0" });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(url), {
-      requestInit: { headers: { Authorization: "Bearer " + raw } },
-    }),
-    options,
-  );
-  return client;
 }

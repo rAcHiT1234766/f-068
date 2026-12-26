@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { dataset, sha } from "../scripts/data.ts";
-import type { Dish, Store } from "../app/policy.ts";
+import type { Dish, Store } from "../app/commerce/policy.ts";
 import type { Profile } from "../app/validation.ts";
 
 type Intent = {

@@ -1,6 +1,5 @@
-import type { Item } from "./tools.ts";
-import type { Invoke } from "./turns.ts";
-import type { Limits } from "./validation.ts";
+import type { Invoke, Item } from "../commerce/tools.ts";
+import type { Limits } from "../validation.ts";
 
 // Only complete questions about the current picks take this short path.
 // A new dish, constraint or instruction needs the full conversation planner.
@@ -35,7 +34,7 @@ export function followUp(message: string) {
   )
     return "cheaper";
 }
-type Question = NonNullable<ReturnType<typeof followUp>>;
+export type Question = NonNullable<ReturnType<typeof followUp>>;
 export type PickAnswer = Question | "minimum";
 
 export type Search = {

@@ -1,12 +1,12 @@
-import type { Result, Item } from "../app/tools.ts";
+import type { Result, Item } from "../app/commerce/tools.ts";
 import type { Limits } from "../app/validation.ts";
-import type { PickAnswer } from "../app/followups.ts";
+import type { PickAnswer } from "../app/conversation/followups.ts";
 
 // Types are derived from the server schemas without loading server code in the browser.
-export type { Cart, Item } from "../app/tools.ts";
+export type { Cart, Item } from "../app/commerce/tools.ts";
 export type { Profile, Limits } from "../app/validation.ts";
 export type { PickAnswer };
-export type { TurnControl } from "../app/turns.ts";
+export type { TurnControl } from "../app/conversation/input.ts";
 export type Order = Result<"place_order">;
 export type Preview = Omit<Result<"preview_order">, "confirmation_id">;
 

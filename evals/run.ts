@@ -9,7 +9,7 @@ import {
 import { execFileSync } from "node:child_process";
 import { dirname } from "node:path";
 import { dataset, sha } from "../scripts/data.ts";
-import type { Cart, Item, Result } from "../app/tools.ts";
+import type { Cart, Item, Result } from "../app/commerce/tools.ts";
 import type { Profile } from "../app/validation.ts";
 type Intent = {
   id: number;

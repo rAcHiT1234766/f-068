@@ -1,18 +1,15 @@
 import { argon2, randomBytes, timingSafeEqual } from "node:crypto";
-import type { Express, Response, Request } from "express";
+import type { Express, Response } from "express";
 import { z } from "zod";
-import {
-  clock,
-  db,
-  digest,
-  origin,
-  Problem,
-  secret,
-  tx,
-  type DB,
-} from "./db.ts";
+import { db, tx, type DB } from "./db.ts";
+import { origin, enableEvalToken } from "./config.ts";
+import { principal, token } from "./credentials.ts";
+import { Problem } from "./problem.ts";
+import { limit } from "./http.ts";
 import { profile, type Profile } from "./validation.ts";
-import { invalidate, run } from "./commerce.ts";
+import { invalidate } from "./commerce/cart.ts";
+import { run } from "./commerce/service.ts";
+
 const login = z.strictObject({
   email: z
     .email()
@@ -21,8 +18,7 @@ const login = z.strictObject({
   password: z.string().min(10).max(200),
 });
 const register = login.extend({ profile });
-const unauth = () => new Problem("UNAUTHORIZED", "Please sign in again.", 401);
-const authHeader = /^Bearer ([A-Za-z0-9_-]{43})$/i;
+
 function passwordHash(password: string, salt: string) {
   return new Promise<Buffer>((resolve, reject) =>
     argon2(
@@ -39,52 +35,7 @@ function passwordHash(password: string, salt: string) {
     ),
   );
 }
-export async function token(
-  c: DB,
-  owner: string,
-  kind: "browser" | "eval" | "internal",
-) {
-  const raw = secret();
-  await c.query(
-    "INSERT INTO sessions (owner,digest,kind,expires_at) VALUES ($1,$2,$3,$4)",
-    [
-      owner,
-      digest(raw),
-      kind,
-      new Date(
-        +clock.now() +
-          (kind === "internal" ? 120 : kind === "eval" ? 10800 : 86400) * 1000,
-      ),
-    ],
-  );
-  return raw;
-}
-export async function principal(req: Request, mcp = false) {
-  const auth = req.headers.authorization;
-  const raw = auth
-    ? authHeader.exec(auth)?.[1]
-    : mcp
-      ? undefined
-      : req.headers.cookie
-          ?.split(/; */)
-          .find((s) => s.startsWith("twiggy="))
-          ?.slice(7);
-  if (!raw) throw unauth();
-  const {
-    rows: [s],
-  } = await db.query(
-    "SELECT owner,kind,digest FROM sessions WHERE digest=$1 AND NOT revoked AND expires_at>$2",
-    [digest(raw), clock.now()],
-  );
-  if (
-    !s ||
-    !(auth ? (mcp ? ["internal", "eval"] : ["eval"]) : ["browser"]).includes(
-      s.kind,
-    )
-  )
-    throw unauth();
-  return s as { owner: string; kind: string; digest: string };
-}
+
 async function account(
   c: DB,
   p: Profile,
@@ -102,6 +53,7 @@ async function account(
   await c.query("INSERT INTO conversations(owner) VALUES ($1)", [row.id]);
   return row.id;
 }
+
 async function signIn(res: Response, id: string) {
   const raw = await tx((c) => token(c, id, "browser"));
   res.cookie("twiggy", raw, {
@@ -112,20 +64,9 @@ async function signIn(res: Response, id: string) {
   });
   res.json({ ok: true });
 }
-const counters = new Map<string, { count: number; until: number }>();
-export function limit(req: Request, max: number) {
-  const key = req.path + req.ip;
-  const now = Date.now();
-  if (counters.size > 5000)
-    for (const [k, v] of counters) if (v.until <= now) counters.delete(k);
-  const prev = counters.get(key);
-  if (!prev || prev.until <= now)
-    counters.set(key, { count: 1, until: now + 60000 });
-  else if (++prev.count > max)
-    throw new Problem("RATE_LIMITED", "Try again in a minute.", 429);
-}
+
 export function authRoutes(app: Express) {
-  if (process.env.ENABLE_EVAL_TOKEN !== "false")
+  if (enableEvalToken)
     app.post("/api/eval/token", async (req, res) => {
       limit(req, 150);
       const p = profile.parse(req.body);

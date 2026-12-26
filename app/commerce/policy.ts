@@ -1,6 +1,7 @@
 import type { z } from "zod";
-import type { Limits, Profile, dish, restaurant } from "./validation.ts";
-import { Problem } from "./db.ts";
+import type { Limits, Profile, dish, restaurant } from "../validation.ts";
+import { Problem } from "../problem.ts";
+
 export type Dish = z.infer<typeof dish>;
 export type Store = Omit<z.infer<typeof restaurant>, "description">;
 const diets = ["jain", "veg", "eggetarian", "nonveg"] as const;
@@ -31,6 +32,7 @@ export function combine(...rules: Limits[]): Limits {
     );
   return result;
 }
+
 export function effective(p: Profile, r: Limits) {
   return combine(r, {
     diet: p.diet,
@@ -38,6 +40,7 @@ export function effective(p: Profile, r: Limits) {
     exclude_allergens: p.allergens,
   });
 }
+
 export function travel(
   r: Pick<Store, "lat" | "lng">,
   p: { lat: number; lng: number },
@@ -50,6 +53,7 @@ export function travel(
       Math.sin(((p.lng - r.lng) * rad) / 2) ** 2;
   return Math.ceil(6371 * 2 * Math.asin(Math.sqrt(Math.min(1, a))) * 3);
 }
+
 export function issue(
   d: Dish,
   r: Store,

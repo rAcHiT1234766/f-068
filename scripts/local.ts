@@ -2,7 +2,8 @@ import { spawn, spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { existsSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { db, port } from "../app/db.ts";
+import { db } from "../app/db.ts";
+import { port } from "../app/config.ts";
 import { createApp } from "../app/main.ts";
 
 async function reachable() {

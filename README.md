@@ -62,8 +62,10 @@ For Vite development, set APP_ORIGIN to http://127.0.0.1:5173 and run `npm start
 | --- | --- |
 | A browser order | [Ordering screen](web/src/OrderingScreen.tsx), [feature components](web/src/features/) and [API client](web/src/lib/api.ts) |
 | How dishes are selected | [Menu filters](web/src/features/menu/filters.ts), [ranking](web/src/features/menu/ranking.ts) and [shared meal rules](shared/meals.ts) |
-| A request to Genie | [Conversation routes](app/turns.ts), [follow-ups](app/followups.ts) and [model adapter](app/provider.py) |
-| The rules shared by the browser and MCP | [Tool definitions](app/tools.ts), [commerce](app/commerce.ts) and [policy checks](app/policy.ts) |
+| How a request reaches Genie | [Server entry point](app/main.ts), [conversation routes](app/conversation/routes.ts) and [turn handling](app/conversation/engine.ts) |
+| How Genie picks dishes | [Planner](app/conversation/plan.ts), [search](app/conversation/search.ts), [follow-ups](app/conversation/followups.ts) and [model adapter](app/provider.py) |
+| How browser and MCP requests share rules | [HTTP routes](app/commerce/routes.ts) and [MCP server](app/mcp/server.ts) both call the [commerce service](app/commerce/service.ts) |
+| How an order is confirmed | [Chat approvals](app/conversation/approvals.ts), [cart checks](app/commerce/cart.ts), [checkout](app/commerce/checkout.ts) and [order tracking](app/commerce/orders.ts) |
 | Database setup | [Schema](migrations/001.sql) and [catalogue import](scripts/seed.ts) |
 | Automated checks | [Node and provider tests](tests/), [browser tests](web/tests/) and [independent MCP client](scripts/smoke.ts) |
 | Measured outcomes | [Evaluation runner](evals/run.ts) and [published reports](evals/reports/) |
@@ -110,7 +112,7 @@ Always present the preview and ask for approval. For Pune veg with a ₹3,000 bu
 
 ## Web API
 
-Browser authentication uses cookie sessions and X-Twiggy set to 1 for cookie mutations. Eval bearers can also exercise commerce and chat. Requests use JSON. The authoritative request and response definitions are in [app/tools.ts](app/tools.ts) and [app/validation.ts](app/validation.ts).
+Browser authentication uses cookie sessions and X-Twiggy set to 1 for cookie mutations. Eval bearers can also exercise commerce and chat. Requests use JSON. The authoritative request and response definitions are in [tool schemas](app/commerce/tools.ts), [chat input](app/conversation/input.ts) and [shared validation rules](app/validation.ts).
 
 | HTTP | Path under /api |
 |---|---|
@@ -209,9 +211,9 @@ DATABASE_URL=postgresql://postgres:YOUR_LOCAL_PASSWORD@127.0.0.1:5432/twiggy_tes
 DATABASE_URL=postgresql://postgres:YOUR_LOCAL_PASSWORD@127.0.0.1:5432/twiggy_test npm test
 ```
 
-For repeated runs, copy `.env.test.example` to `.env.test` and set the test database URL. The migration command still needs the explicit test URL shown above. Use `npm run lint`, `npm run build` and `npx prettier --check "app/*.ts" shared scripts tests web/src web/tests web/index.html evals/run.ts`. With the production build running, install Chromium via `npx playwright install chromium` and run `npm run browser`. Run `npm run cleanup` to remove expired sandbox accounts without active sessions.
+For repeated runs, copy `.env.test.example` to `.env.test` and set the test database URL. The migration command still needs the explicit test URL shown above. Use `npm run lint`, `npm run build` and `npx prettier --check "app/**/*.ts" shared scripts tests web/src web/tests web/index.html evals/run.ts`. With the production build running, install Chromium via `npx playwright install chromium` and run `npm run browser`. Run `npm run cleanup` to remove expired sandbox accounts without active sessions.
 
-- **45 Node tests** include three standalone menu tests and 42 backend checks. Database tests use isolated PostgreSQL and the v1 catalogue. The suite covers real HTTP calls, scripted model turns, user isolation, dietary and budget checks, transaction races, order confirmation, tracking, contaminated catalogue entries, Hinglish, meal ranking, repeat orders, removable limits and the evaluation report.
+- **49 Node tests** include three standalone menu tests and 46 backend checks. Database tests use isolated PostgreSQL and the v1 catalogue. The suite covers real HTTP calls, scripted model turns, user isolation, dietary and budget checks, transaction races, concurrent approvals, stale replies, cancellation, tracking, contaminated catalogue entries, Hinglish, meal ranking, repeat orders, removable limits and the evaluation report.
 - **Restart and SDK checks passed**. Run `node --env-file=.env scripts/restart.ts` for the process restart journey and `python -m pytest -q tests/test_provider.py` with pytest and the optional SDK installed for the three mocked adapter tests, including the stalled-round retry. Ruff 0.17.2 checked the Python files.
 - **MCP Inspector passed** on 22 December 2026. Without credentials the endpoint returned 401. With a token, Inspector listed all eight tools and its strict schema-portability check reported no problems. Its search returned the same four dish IDs. It was refused a peanut dish with ALLERGEN_CONFLICT, then added a safe dish and got a ₹272 preview. It placed the order, was refused the reused confirmation with CONFIRMATION_INVALID, then tracked and cancelled the order.
 - **Real MCP client passed** all eight schemas and the expected four search IDs D2114, D2421, D0618 and D1815. D2114 was first at ₹272 and 19 minutes. Two parallel placements produced one order and one rejection. The high-value and isolation checks passed.

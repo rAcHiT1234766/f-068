@@ -14,7 +14,8 @@ import {
   constraints,
   restaurant,
   dish,
-} from "./validation.ts";
+} from "../validation.ts";
+
 const text = z.string().trim().min(1).max(120);
 const version = z.int().nonnegative();
 const request_id = text
@@ -187,6 +188,10 @@ export const output = {
 export type Tool = keyof typeof input;
 export type Args<K extends Tool> = z.infer<(typeof input)[K]>;
 export type Result<K extends Tool> = z.infer<(typeof output)[K]>;
+export type Invoke = <T extends Tool>(
+  name: T,
+  args: Record<string, unknown>,
+) => Promise<Result<T>>;
 export type Item = z.infer<typeof item>;
 export type Cart = z.infer<typeof cartSchema>;
 export type Receipt = z.infer<typeof snapshot>;

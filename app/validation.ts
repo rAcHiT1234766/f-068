@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 export const city = z.enum([
   "Bengaluru",
   "Mumbai",
@@ -69,6 +70,14 @@ export const constraints = z.strictObject({
   min_spice: spice.optional(),
   max_spice: spice.optional(),
 });
+export const removableLimits = [
+  "all",
+  "diet",
+  "max_total",
+  "max_eta_minutes",
+  "spice",
+  "allergen",
+] as const;
 export type Limits = z.infer<typeof constraints>;
 const label = z.string().trim().min(1).max(160);
 export const restaurant = z.strictObject({

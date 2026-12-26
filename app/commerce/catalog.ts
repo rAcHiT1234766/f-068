@@ -1,4 +1,5 @@
-import { type DB, Problem } from "./db.ts";
+import { type DB } from "../db.ts";
+import { Problem } from "../problem.ts";
 import {
   combine,
   effective,
@@ -8,7 +9,8 @@ import {
   type Dish,
 } from "./policy.ts";
 import type { Args, Item, Result } from "./tools.ts";
-import type { Limits, Profile } from "./validation.ts";
+import type { Limits, Profile } from "../validation.ts";
+
 export type Entry = { d: Dish; r: Store };
 export const source = (p: Profile) =>
   p.lat === null ? ("city_estimate" as const) : ("coordinates" as const);
@@ -24,6 +26,7 @@ export async function location(
     )
   ).rows[0];
 }
+
 export async function entries(c: DB, key: string | string[]) {
   const lock = Array.isArray(key);
   const sql =
@@ -33,6 +36,7 @@ export async function entries(c: DB, key: string | string[]) {
       : "r.city=$1 LIMIT 3000");
   return (await c.query<Entry>(sql, [key])).rows;
 }
+
 export function line(
   { d, r }: Entry,
   quantity: number,
@@ -208,6 +212,7 @@ function explain(
   if (code === "ETA_CONFLICT") return "eta";
   return limit!;
 }
+
 function why(
   city: string,
   a: Args<"search_restaurants">,

@@ -1,5 +1,10 @@
-import { canonical, allergen, constraints, type Limits } from "./validation.ts";
-import { Problem } from "./db.ts";
+import {
+  canonical,
+  allergen,
+  constraints,
+  type Limits,
+} from "../validation.ts";
+import { Problem } from "../problem.ts";
 
 export function intent(text: string) {
   const s = text
@@ -71,6 +76,7 @@ export function hinglish(text: string) {
   const s = text.toLowerCase();
   return /[ऀ-ॿ]/.test(s) || romanHindi.test(s);
 }
+
 export function extract(text: string): Limits {
   const s = text.toLowerCase();
   const r: Limits = {};
