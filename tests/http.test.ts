@@ -114,6 +114,183 @@ async function fresh(updates: object = {}) {
   };
   return { owner, call, data, turn };
 }
+test("discovery compresses the filtered catalogue without caching account data", async () => {
+  const a = await fresh();
+  const response = await a.call("/api/discover");
+  assert.equal(response.headers.get("Content-Encoding"), "gzip");
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.match(response.headers.get("Vary") ?? "", /Accept-Encoding/);
+  const text = await response.text();
+  assert(JSON.parse(text).items.length > 0);
+  assert(
+    Number(response.headers.get("Content-Length")) < Buffer.byteLength(text),
+  );
+});
+
+test("a missing dish offers verified alternatives without changing the cart or limits", async () => {
+  const a = await fresh({ budget: 300 });
+  const result = await a.turn(
+    "dish: imaginary ravioli, show options within 25 minutes",
+  );
+  assert.match(result.reply, /different dishes/);
+  assert(!result.calls.includes("add_to_cart"));
+  const session = await a.data("conversation");
+  assert.equal(session.rules.max_eta_minutes, 25);
+  const picks = session.messages.at(-1).items;
+  assert(picks.length > 0 && picks.length <= 3);
+  for (const dish of picks) {
+    assert(dish.line_total <= 300 && dish.eta_minutes <= 25);
+    assert(!dish.allergens.includes("peanut"));
+  }
+  assert.equal((await a.data("cart")).items.length, 0);
+});
+
+test("a provider outage after a lookup preserves the current matches without ordering", async () => {
+  const a = await fresh();
+  await a.turn("Find dishes", { action: "explore", order_constraints: {} });
+  const result = await a.turn("dish: masala dosa, provider timeout");
+  assert.match(result.reply, /cart is unchanged/);
+  const picks = (await a.data("conversation")).messages.at(-1).items;
+  assert(picks.length > 0);
+  for (const item of picks) assert.match(item.name, /masala dosa/i);
+  assert(!result.calls.includes("add_to_cart"));
+  assert.equal((await a.data("cart")).items.length, 0);
+});
+
+test("menu, discovery and cart keep temporary limits outside Genie's top three", async () => {
+  const a = await fresh();
+  const explore = (order_constraints: object) =>
+    a.turn("Find dishes", { action: "explore", order_constraints });
+  const limits = {
+    max_total: 299,
+    min_spice: 4,
+    max_eta_minutes: 30,
+    diet: "veg",
+  };
+  await explore(limits);
+  await explore({ max_total: 400 });
+  const menu = await a.data("restaurants", { query: "paneer", limit: 50 });
+  assert(menu.items.length);
+  const all = await a.data("discover");
+  assert(all.items.length > 3);
+  for (const i of [...menu.items, ...all.items]) {
+    assert(i.unit_price < 300 && i.spice_level >= 4 && i.eta_minutes <= 30);
+    assert(!i.allergens.includes("peanut"));
+  }
+  const add = (dish_id: string) =>
+    a.turn("Add this dish", {
+      action: "cart",
+      operation: "add",
+      dish_id,
+      quantity: 1,
+      expected_version: 0,
+    });
+  assert((await add("D1804")).error);
+  assert(!(await a.call("/api/cart/items", { dish_id: "D1804" })).ok);
+  assert.equal((await a.data("cart")).items.length, 0);
+  assert.equal((await add(all.items[3].dish_id)).error, undefined);
+  assert.deepEqual((await a.data("cart")).order_constraints, {
+    ...limits,
+    exclude_allergens: [],
+  });
+});
+test("follow-ups compare current prices, preserve constraints and never edit the basket", async () => {
+  const a = await fresh();
+  const limits = {
+    max_total: 299,
+    min_spice: 4,
+    max_eta_minutes: 30,
+    diet: "veg",
+  };
+  await a.turn("Spicy veg under 300", {
+    action: "explore",
+    order_constraints: limits,
+  });
+  const before = await a.data("cart");
+  const initial = await a.data("conversation");
+  const picks = initial.messages.at(-1).items;
+  assert.equal(picks[0].dish_id, "D2114");
+  const comparison = await a.turn("Compare these dishes");
+  assert.match(comparison.reply, /₹272/);
+  assert.match(comparison.reply, /19 minutes/);
+  assert.deepEqual(comparison.calls, [
+    "view_cart",
+    "get_menu",
+    "get_menu",
+    "get_menu",
+  ]);
+  assert.equal(
+    (await a.data("conversation")).messages.at(-1).followUp,
+    "compare",
+  );
+  try {
+    await db.query("UPDATE dishes SET price=262 WHERE id='D2114'");
+    const cheapest = await a.turn("Which one is cheaper?");
+    assert.match(cheapest.reply, /Mysore Masala Dosa.*₹262/);
+    const faster = await a.turn("Which is fastest?");
+    assert.match(faster.reply, /Mysore Masala Dosa.*19 minutes/);
+    const cheaper = await a.turn("Show me cheaper options");
+    assert.match(cheaper.reply, /below ₹262/);
+    assert.equal(cheaper.calls.at(-1), "search_restaurants");
+  } finally {
+    await db.query("UPDATE dishes SET price=272 WHERE id='D2114'");
+  }
+  assert.deepEqual((await a.data("conversation")).rules, initial.rules);
+  assert.deepEqual(await a.data("cart"), before);
+  assert.deepEqual(await a.data("orders"), []);
+});
+
+test("spend less returns only cheaper eligible suggestions and does not narrow the order limit", async () => {
+  const a = await fresh();
+  const empty = await a.turn("Compare these");
+  assert.match(empty.reply, /suggestions first/);
+  await a.turn("Show me options", {
+    action: "explore",
+    order_constraints: { max_eta_minutes: 25 },
+  });
+  const last = async () => (await a.data("conversation")).messages.at(-1);
+  const best = Math.min(
+    ...(await last()).items.map((i: { line_total: number }) => i.line_total),
+  );
+  const cheaper = await a.turn("Spend less");
+  assert.match(cheaper.reply, /save ₹/);
+  const options = (await last()).items;
+  assert(options.length > 0);
+  for (const item of options) {
+    assert(item.line_total < best && item.eta_minutes <= 25);
+    assert(!item.allergens.includes("peanut"));
+  }
+  assert.equal((await a.data("cart")).budget, 700);
+  assert.equal((await a.data("cart")).items.length, 0);
+});
+
+test("tightening limits after an add blocks review until explicitly cleared", async () => {
+  const a = await fresh();
+  const { version } = await a.data("cart/items", { dish_id: "D1804" });
+  await a.turn("Under 300", {
+    action: "explore",
+    order_constraints: { max_total: 299 },
+  });
+  assert.equal((await a.data("cart")).budget, 299);
+  assert(!(await a.call("/api/orders/preview", {})).ok);
+  const review = await a.turn("Review", {
+    action: "preview",
+    expected_version: version,
+  });
+  assert.equal(review.error, "BUDGET_EXCEEDED");
+  assert(!review.preview);
+  await a.turn("Clear temporary limits", {
+    action: "relax",
+    limit: "all",
+    expected_version: version,
+  });
+  const cart = await a.data("cart");
+  assert.equal(cart.budget, 700);
+  assert.equal(
+    (await a.data("orders/preview", { expected_version: cart.version })).total,
+    409,
+  );
+});
 test("transport rejects invalid, expired and revoked credentials, forbidden origins and foreign conversation IDs", async () => {
   const a = await fresh(),
     b = await fresh();
@@ -176,6 +353,11 @@ test("remote agent transcript, budget approval, explicit placement, stale and fo
   const previous = await a.data("conversation");
   const second = await a.turn("Make it two");
   assert.match(second.reply, /₹550/);
+  assert.deepEqual((await a.data("conversation")).budgetChange, {
+    dish_id: "D2114",
+    quantity: 2,
+    version: first.preview.version,
+  });
   assert.equal((await a.data("cart")).total, 272);
   assert.equal(
     (
@@ -189,6 +371,7 @@ test("remote agent transcript, budget approval, explicit placement, stale and fo
   );
   const third = await a.turn("Yes");
   assert.equal(third.preview.total, 544);
+  assert.equal((await a.data("conversation")).budgetChange, undefined);
   assert.equal((await a.data("orders")).length, 0);
   const final = await a.turn("Yes");
   assert.deepEqual(final.calls, ["place_order"]);
@@ -562,7 +745,7 @@ test("menu filters combine on the same dish and honor inclusive caps", async () 
 });
 test("the eval report page is public, matches the published run and escapes replies", async () => {
   const summary = JSON.parse(
-    readFileSync("evidence/live.summary.json", "utf8"),
+    readFileSync("evals/reports/live.summary.json", "utf8"),
   );
   const page = await fetch(base + "/evals");
   assert.equal(page.status, 200);

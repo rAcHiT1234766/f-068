@@ -36,6 +36,10 @@ for await (const row of createInterface({ input: process.stdin })) {
       JSON.stringify(value).includes("description")
     )
       throw Error("Unsafe context");
+    if (message === "dish: masala dosa, provider timeout") {
+      console.log(JSON.stringify({ error: "PROVIDER_ERROR" }));
+      break;
+    }
     if (browse) {
       console.log(JSON.stringify({ delta: "Here are the menu matches." }));
       console.log(JSON.stringify({ done: true }));

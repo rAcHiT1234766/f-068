@@ -20,7 +20,7 @@ COPY package.json ./
 COPY app/ app/
 COPY scripts/ scripts/
 COPY migrations/ migrations/
-COPY evidence/ evidence/
+COPY evals/reports/ evals/reports/
 RUN mkdir -p /srv/data && chown node:node /srv/data
 USER node
 EXPOSE 8000

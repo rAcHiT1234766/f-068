@@ -5,6 +5,8 @@
 .env
 .env.*
 !.env.example
+!.env.test.example
+deploy.env
 data/*
 *.log
 *.py[cod]
@@ -20,4 +22,9 @@ evals/runs/
 /restaurants.*
 /intents.json
 .git-backup/
-twiggy-source.zip
+/.impeccable/
+/.local/
+/*.zip
+
+# Local copies used by earlier releases
+/evidence/

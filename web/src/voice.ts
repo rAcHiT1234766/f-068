@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Preview } from "./api.ts";
 
 type Alternative = { transcript: string };
@@ -24,31 +24,87 @@ const global = globalThis as unknown as {
 /** Browser speech recognition, when available. Firefox has none, so typing stays the default. */
 export const engine =
   global.SpeechRecognition ?? global.webkitSpeechRecognition;
-export const canSpeak = Boolean(global.speechSynthesis);
+export const canSpeak =
+  Boolean(global.speechSynthesis) &&
+  typeof SpeechSynthesisUtterance !== "undefined";
 /** A spoken approval never places an order: checkout needs the Confirm control or a typed reply. */
 export const approval =
   /^\s*(yes|yeah|yep|yup|haan|han|ha|ok|okay|sure|confirm|place|go ahead|do it)\b/i;
 const join = (before: string, heard: string) =>
   (before.trim() ? before.trimEnd() + " " : "") + heard.trim();
 
-export function stopSpeaking() {
-  if (canSpeak) speechSynthesis.cancel();
-}
-export function speak(text: string) {
-  if (!canSpeak || !text.trim()) return;
-  stopSpeaking();
-  const utterance = new SpeechSynthesisUtterance(
-    // "₹1,272," must read "1,272 rupees," without swallowing the trailing comma.
-    text.replace(/₹\s?(\d+(?:,\d+)*)/g, "$1 rupees"),
+// The former all-replies toggle does not opt anyone into automatic checkout audio.
+const summaryKey = "twiggy-read-order-summary";
+export function useNarration() {
+  const [enabled, setEnabled] = useState(() => {
+    try {
+      return canSpeak && localStorage.getItem(summaryKey) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [playing, setPlaying] = useState("");
+  const active = useRef<SpeechSynthesisUtterance | null>(null);
+  const stop = useCallback(() => {
+    if (!active.current) return;
+    active.current = null;
+    setPlaying("");
+    speechSynthesis.cancel();
+  }, []);
+  useEffect(() => stop, [stop]);
+
+  function change(on: boolean) {
+    setEnabled(on);
+    if (!on) stop();
+    try {
+      localStorage.setItem(summaryKey, on ? "1" : "0");
+    } catch {
+      /* Keep the choice for this session if storage is unavailable. */
+    }
+  }
+  const play = useCallback(
+    (id: string, text: string) => {
+      if (!canSpeak || !text.trim()) return;
+      stop();
+      const utterance = new SpeechSynthesisUtterance(
+        text
+          .replace(
+            /₹\s?(\d+(?:,\d+)*)/g,
+            (_, amount: string) =>
+              amount.replaceAll(",", "") +
+              (amount === "1" ? " rupee" : " rupees"),
+          )
+          .replace(/\b(\d+) min\b/g, "$1 minutes"),
+      );
+      utterance.lang = /[ऀ-ॿ]/.test(text) ? "hi-IN" : "en-IN";
+      const finished = () => {
+        // A cancelled utterance can finish after its replacement started.
+        if (active.current !== utterance) return;
+        active.current = null;
+        setPlaying("");
+      };
+      utterance.onend = utterance.onerror = finished;
+      active.current = utterance;
+      setPlaying(id);
+      try {
+        speechSynthesis.speak(utterance);
+      } catch {
+        finished();
+      }
+    },
+    [stop],
   );
-  utterance.lang = "en-IN";
-  speechSynthesis.speak(utterance);
+  return { enabled, change, playing, play, stop };
 }
-/** The quantities, total and time a user must hear before confirming. */
+
+/** Announce the next available action, including the two-stage checkout. */
 export function readBack(p: Preview) {
   return (
     p.items.map((i) => `${i.quantity} ${i.name}`).join(", ") +
-    `. Total ₹${p.total}, about ${p.eta_minutes} minutes. Tap Confirm to place the order.`
+    `. Total ₹${p.total}, about ${p.eta_minutes} minutes. ` +
+    (p.total > 2000 && p.stage === 1
+      ? "Tap Continue for final confirmation."
+      : "Tap Confirm to place the order.")
   );
 }
 /**
@@ -58,6 +114,7 @@ export function readBack(p: Preview) {
 export function useDictation(
   write: (text: string) => void,
   report: (message: string) => void,
+  stopSpeaking: () => void,
 ) {
   const [listening, setListening] = useState(false);
   const active = useRef<Recognition | null>(null);
@@ -67,18 +124,20 @@ export function useDictation(
     // Never transcribe Genie's own read-aloud.
     stopSpeaking();
     const r = new engine();
-    r.lang = "en-IN";
+    r.lang = /[ऀ-ॿ]/.test(before) ? "hi-IN" : "en-IN";
     r.interimResults = true;
     r.continuous = false;
-    let final = "";
     r.onresult = (e) => {
-      let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const heard = e.results[i];
-        if (heard.isFinal) final += heard[0].transcript;
-        else interim += heard[0].transcript;
-      }
-      write(join(before, final + interim));
+      if (active.current !== r) return;
+      // The browser supplies the entire transcript again when it corrects
+      // an interim phrase. Keep word boundaries without repeating a segment.
+      const transcript = Array.from(e.results, (part) =>
+        part[0].transcript.trim(),
+      )
+        .filter(Boolean)
+        .join(" ")
+        .replace(/\s+([,.!?।])/g, "$1");
+      write(join(before, transcript));
     };
     r.onerror = (e) =>
       report(

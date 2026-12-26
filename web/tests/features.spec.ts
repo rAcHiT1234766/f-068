@@ -5,8 +5,7 @@ import { randomUUID } from "node:crypto";
 const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const headers = { "X-Twiggy": "1" };
 
-// Sign-up is rate limited, so one account per project, used in file order:
-// theme, then limit chips, then ordering again.
+// Use one account per project to stay within the sign-up rate limit.
 const account = { email: "", password: "" };
 test.beforeAll(async ({ playwright }, info) => {
   account.email = randomUUID() + "@example.com";
@@ -36,14 +35,83 @@ test.beforeAll(async ({ playwright }, info) => {
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByText("Already have an account? Sign in").click();
   await page.getByLabel("Email").fill(account.email);
-  await page.getByLabel("Password").fill(account.password);
+  await page.getByLabel("Password", { exact: true }).fill(account.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByLabel("Search menu")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Search menu" })).toBeVisible();
 }
 const theme = (page: Page) =>
   page.evaluate(() => document.documentElement.dataset.theme);
+
+test("Discover and Full menu keep the food rules and navigation accessible", async ({
+  page,
+}) => {
+  await signIn(page);
+  const nav = page.getByRole("navigation", { name: "Menu and account" });
+  const discover = nav.getByRole("button", { name: "Discover" });
+  const menu = nav.getByRole("button", { name: "Full menu" });
+  await expect(discover).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText("No peanut", { exact: true })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeInViewport();
+  const collection = page.getByRole("combobox", { name: "Browse dishes" });
+  const deals = page.getByRole("button", { name: "Under ₹300", exact: true });
+  await expect(collection.or(deals)).toBeVisible();
+  if (await collection.isVisible()) {
+    await collection.selectOption({ label: "Under ₹300" });
+  } else {
+    await deals.click();
+    await expect(deals).toHaveAttribute("aria-pressed", "true");
+  }
+  await expect(page.locator(".dish").first()).toBeVisible();
+  const prices = await page.locator(".dish .price").allTextContents();
+  expect(
+    prices.every((p) => Number(p.replace(/[^0-9]/g, "")) < 300),
+  ).toBeTruthy();
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("searchbox")).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "All dishes" })).toBeVisible();
+  await expect(page.getByLabel("Sort by")).toBeVisible();
+  await discover.click();
+  await expect(discover).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText("No peanut", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Sort by")).toHaveCount(0);
+});
+
+test("the empty cart can reopen immediately and filters preview the typed search", async ({
+  page,
+}) => {
+  await signIn(page);
+  const cart = page.getByRole("button", { name: "Cart", exact: true });
+  const panel = page.getByRole("dialog", { name: "Your order" });
+  await expect(cart).toBeEnabled();
+  await cart.focus();
+  await page.keyboard.press("Enter");
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(cart).toBeFocused();
+  await page.keyboard.press("Enter");
+  await panel.getByRole("button", { name: "Browse menu" }).click();
+  const search = page.getByRole("searchbox");
+  await expect(search).toBeFocused();
+  await search.fill("dosa");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const filterCount = page.locator(".filter-count");
+  const price = page.getByLabel("Max price per dish");
+  await price.fill("1");
+  await expect(filterCount).toContainText("No matches");
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(price).toHaveValue("");
+  await price.fill("300");
+  await expect(filterCount).toHaveText(/^[1-9]\d* dish/);
+  const count = await filterCount.locator("strong").innerText();
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.locator(".result-count")).toHaveText(
+    count + (count === "1" ? " dish" : " dishes"),
+  );
+  await expect(page.locator("#results-title")).toContainText("dosa");
+  await expect(page.getByText("No peanut", { exact: true })).toBeVisible();
+});
 
 async function scan(page: Page, state: string) {
   await page.waitForFunction(() =>
@@ -80,6 +148,15 @@ test("the theme switch overrides the system setting and is remembered", async ({
   await page.emulateMedia({ colorScheme: "light" });
   await signIn(page);
   expect(await theme(page)).toBe("light");
+  const firstAdd = page.locator(".dish .add").first();
+  await expect(firstAdd).toHaveCSS("background-color", "rgb(174, 61, 25)");
+  await expect(page.locator("body")).toHaveCSS(
+    "background-color",
+    "rgb(255, 250, 242)",
+  );
+  await expect(
+    page.locator('meta[name="theme-color"]').first(),
+  ).toHaveAttribute("content", "#fffaf2");
   const preferences = page.getByRole("button", {
     name: "Profile and preferences",
   });
@@ -96,7 +173,12 @@ test("the theme switch overrides the system setting and is remembered", async ({
   expect(await theme(page)).toBe("dark");
   await expect(
     page.locator('meta[name="theme-color"]').first(),
-  ).toHaveAttribute("content", "#152020");
+  ).toHaveAttribute("content", "#1f1713");
+  await expect(firstAdd).toHaveCSS("background-color", "rgb(255, 165, 122)");
+  await expect(page.locator("body")).toHaveCSS(
+    "background-color",
+    "rgb(31, 23, 19)",
+  );
 
   // The system setting can't override an explicit choice.
   await page.emulateMedia({ colorScheme: "dark" });
@@ -124,23 +206,46 @@ test("limit chips show the temporary limits and remove one at a time", async ({
   await page.getByRole("button", { name: /^Spicy veg under ₹300/ }).click();
   const limits = page.getByRole("group", { name: "Limits for this order" });
   // Vegetarian, no peanut and ₹500 are saved preferences: never removable here.
-  await expect(limits.getByRole("button")).toHaveText([
-    "Up to ₹299",
-    "Within 30 min",
-    "Spice 4 or more",
-  ]);
+  await expect(
+    limits.getByRole("button", { name: /^Remove limit/ }),
+  ).toHaveText(["Up to ₹299", "Within 30 min", "Spice 4 or more"]);
   await audit(page, "limit chips");
+  await page.getByRole("button", { name: "Search menu" }).click();
+  const search = page.getByRole("searchbox");
+  await search.fill("paneer");
+  await search.press("Enter");
+  await expect(page.locator("#results-title")).toBeFocused();
+  await expect(page.locator(".dish").first()).toContainText(/paneer/i);
+  for (const text of await page.locator(".price").allTextContents())
+    expect(+text.replace(/\D/g, "")).toBeLessThan(300);
+  await expect(page.locator(".dish").filter({ hasText: "₹409" })).toHaveCount(
+    0,
+  );
+  const ask = page.getByRole("button", { name: "Ask Genie" });
+  if (await ask.isEnabled()) {
+    await ask.click();
+    await page.getByLabel("Message Genie").fill("dosa for lunch");
+    await page.getByRole("button", { name: "Search menu" }).click();
+    await expect(search).toHaveValue("paneer");
+    await ask.click();
+    await expect(page.getByLabel("Message Genie")).toHaveValue(
+      "dosa for lunch",
+    );
+  }
+  await page.getByRole("button", { name: /^Spicy veg under/ }).click();
+  await expect(page.locator("#reply")).toBeFocused();
 
   await limits
     .getByRole("button", { name: "Remove limit: Up to ₹299" })
     .click();
   await expect(
-    page.getByText(/^Removed the ₹299 order limit\. Your saved preferences/),
+    page
+      .locator("#reply")
+      .getByText(/^Removed the ₹299 order limit\. Your saved preferences/),
   ).toBeVisible();
-  await expect(limits.getByRole("button")).toHaveText([
-    "Within 30 min",
-    "Spice 4 or more",
-  ]);
+  await expect(
+    limits.getByRole("button", { name: /^Remove limit/ }),
+  ).toHaveText(["Within 30 min", "Spice 4 or more"]);
   // Focus moves to the next chip, so the keyboard can carry on.
   const next = limits.getByRole("button", {
     name: "Remove limit: Within 30 min",
@@ -156,6 +261,161 @@ test("limit chips show the temporary limits and remove one at a time", async ({
   await expect(page.locator("#composer:focus, #menu-search:focus")).toHaveCount(
     1,
   );
+});
+
+test("Genie compares the visible picks and finds cheaper options without a cart edit", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByRole("button", { name: /^Within 25 min/ }).click();
+  const picks = page.locator("#reply .dish");
+  await expect(picks).toHaveCount(3);
+  const best = Math.min(
+    ...(await picks.locator(".price").allTextContents()).map((t) =>
+      Number(t.slice(1)),
+    ),
+  );
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  const table = page.getByRole("table", { name: /Choose a dish/ });
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await scan(page, "comparison");
+  await table.getByRole("button").nth(1).click();
+  await expect(picks.nth(1)).toBeFocused();
+  await page.getByRole("button", { name: "Fastest", exact: true }).click();
+  await expect(page.locator("#reply .said")).toContainText(
+    /fastest|same estimate/,
+  );
+  await page.getByRole("button", { name: "Spend less" }).click();
+  await expect(page.locator("#reply .said")).toContainText(/save ₹/);
+  await expect(picks.first()).toBeVisible();
+  for (const price of await picks.locator(".price").allTextContents()) {
+    expect(Number(price.slice(1))).toBeLessThan(best);
+  }
+  expect((await (await page.request.get("/api/cart")).json()).items).toEqual(
+    [],
+  );
+  await page
+    .getByRole("button", { name: "Remove limit: Within 25 min" })
+    .click();
+  await expect(page.locator(".order-limits")).toHaveCount(0);
+});
+
+test("only delivered orders can personalize Discover, and the setting takes effect immediately", async ({
+  page,
+}) => {
+  await signIn(page);
+  const add = page.locator(".dish .add");
+  await expect(add.nth(1)).toBeVisible();
+  const id = (await add.nth(1).getAttribute("id"))!.slice(4);
+  const catalogue = await (await page.request.get("/api/discover")).json();
+  const meal = catalogue.items.find(
+    (item: { dish_id: string }) => item.dish_id === id,
+  );
+  // Supply a repeat history without waiting for the delivery simulation.
+  const history = ["CANCELLED", "DELIVERED", "DELIVERED"].map((status, i) => ({
+    order_id: randomUUID(),
+    status,
+    placed_at: new Date().toISOString(),
+    total: meal.unit_price,
+    receipt: {
+      items: [
+        i === 0
+          ? catalogue.items.find(
+              (item: { dish_id: string }) => item.dish_id !== id,
+            )
+          : meal,
+      ],
+    },
+  }));
+  await page.route("**/api/orders", (r) => r.fulfill({ json: history }));
+  await page.reload();
+  await expect(page.locator(".repeat-meal")).toContainText(meal.name);
+  const familiar = page.locator("#dish-" + id);
+  await familiar.getByText("Why this fits").click();
+  await expect(familiar).toContainText(
+    "You’ve ordered this dish more than once.",
+  );
+  await page.getByRole("button", { name: "Profile and preferences" }).click();
+  const opt = page.getByRole("checkbox", { name: /Suggest my usual dishes/ });
+  await opt.uncheck();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.locator(".repeat-meal")).toHaveCount(0);
+  await expect(page.locator(".why")).not.toContainText([
+    "You’ve ordered this dish more than once.",
+  ]);
+});
+
+test("the cart stays reachable after the notice clears and a new limit still needs review", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Use a separate basket and a saved budget above both servings.
+  await page.goto("/");
+  await page.getByRole("button", { name: /Create an account/ }).click();
+  await page.getByLabel("Email").fill(randomUUID() + "@example.com");
+  await page.getByLabel("Password", { exact: true }).fill(randomUUID());
+  await page.getByLabel("Budget").fill("700");
+  await page.getByRole("button", { name: "peanut", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
+  const preset = page.getByRole("button", { name: /^Spicy veg under/ });
+  await expect(preset).toContainText("Within 30 min");
+  await preset.click();
+  const add = page.getByRole("button", { name: /^Add Mysore/ }).first();
+  const nav = page.getByRole("navigation", { name: "Menu and account" });
+  const docked = await nav.evaluate(
+    (el) => getComputedStyle(el).position === "fixed",
+  );
+  if (docked) {
+    // Place Add just above the dock, where the new cart row will appear.
+    const edge = await nav.evaluate((el) => el.getBoundingClientRect().top);
+    await add.evaluate(
+      (el, y) => window.scrollBy(0, el.getBoundingClientRect().bottom - y + 4),
+      edge,
+    );
+  }
+  await add.click();
+  await expect(add).toContainText("1 in cart");
+  if (docked) {
+    await expect(add).toBeFocused();
+    expect(
+      await add.evaluate((el) => el.getBoundingClientRect().bottom),
+    ).toBeLessThanOrEqual(
+      await nav.evaluate((el) => el.getBoundingClientRect().top),
+    );
+  }
+  await expect(page.locator(".notice")).toBeHidden();
+  const cart = page.getByRole("button", { name: /Cart \(1\)/ });
+  await expect(cart).toContainText("₹27 left of ₹299");
+  // Check before clicking. Playwright will otherwise scroll a hidden cart into view.
+  await expect(cart).toBeInViewport({ ratio: 1 });
+  if (docked) {
+    const portrait = page.viewportSize()!;
+    await page.setViewportSize({
+      width: portrait.height,
+      height: portrait.width,
+    });
+    await expect(cart).toBeInViewport({ ratio: 1 });
+    await expect(cart.locator(".cart-total")).toBeVisible();
+    await page.setViewportSize(portrait);
+    await expect(cart).toBeInViewport({ ratio: 1 });
+  }
+  const offset = await page.evaluate(() => window.scrollY);
+  await cart.click();
+  await page.keyboard.press("Escape");
+  await expect(cart).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(offset);
+  await cart.click();
+  await page.getByRole("button", { name: /Increase Mysore/ }).click();
+  const prompt = page.locator("#decision-note");
+  await expect(prompt).toContainText("2 × Mysore Masala Dosa");
+  await expect(prompt).toContainText("₹550");
+  await page.getByRole("button", { name: "Approve new limit" }).click();
+  await expect(
+    page.getByRole("button", { name: /Confirm ₹544/ }),
+  ).toBeVisible();
+  expect(await (await page.request.get("/api/orders")).json()).toHaveLength(0);
 });
 
 test("a past order can be ordered again, re-checked, and placed only by the user", async ({
@@ -187,7 +447,9 @@ test("a past order can be ordered again, re-checked, and placed only by the user
     .click();
   await expect(dialog).toBeHidden();
   await expect(
-    page.getByText(/^Added 1 dish from order #\w+ at today’s prices/),
+    page
+      .locator("#reply")
+      .getByText(/^Added 1 dish from order #\w+ at today’s prices/),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: /^Confirm ₹\d/ }),

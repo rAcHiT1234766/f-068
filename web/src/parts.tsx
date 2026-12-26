@@ -1,13 +1,15 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import {
   Check,
   Clock3,
+  Flame,
   MapPin,
   Plus,
-  ReceiptText,
   RotateCcw,
   Star,
 } from "lucide-react";
+import { Action } from "./controls.tsx";
+import { FoodArt } from "./FoodArt.tsx";
 import { money, type Order, type Preview } from "./api.ts";
 import type { Profile } from "../../app/validation.ts";
 import type { Item } from "../../app/tools.ts";
@@ -50,18 +52,40 @@ const time = (iso: string) =>
 
 export function Choice({
   i,
+  reason,
+  inCart = 0,
   p,
+  budget,
   onAdd,
+  deferArt,
   disabled,
+  pending,
 }: {
   i: Item;
+  reason?: string;
+  inCart?: number;
   p: Profile;
+  budget: number;
   onAdd: () => void;
+  deferArt?: boolean;
   disabled: boolean;
+  pending: boolean;
 }) {
   const id = useId();
   return (
-    <article className="dish" aria-labelledby={id}>
+    <article
+      id={"dish-" + i.dish_id}
+      className="dish"
+      aria-labelledby={id}
+      tabIndex={-1}
+    >
+      <div className="dish-cover">
+        <FoodArt name={i.name} defer={deferArt} />
+        <span className="rating">
+          <Star size={15} aria-hidden fill="currentColor" className="star" />
+          <span className="sr-only">Rated</span> {i.rating}
+        </span>
+      </div>
       <div className="dish-body">
         <h3 id={id} className="dish-name">
           <Diet type={i.veg_type} />
@@ -72,17 +96,18 @@ export function Choice({
         </p>
         <ul className="facts">
           <li>
-            <Star size={15} aria-hidden fill="currentColor" className="star" />
-            <span className="sr-only">Rated</span> {i.rating}
-          </li>
-          <li>
             <Clock3 size={15} aria-hidden /> {i.eta_minutes} min
           </li>
           <li>
-            <Spice level={i.spice_level} />
+            <Flame size={15} aria-hidden /> Spice {i.spice_level}/5
           </li>
           {i.jain_friendly && <li className="tag">Jain-friendly</li>}
         </ul>
+        <p className="allergy">
+          {i.allergens.length
+            ? "Contains " + i.allergens.join(", ").replaceAll("_", " ")
+            : "No allergens listed"}
+        </p>
       </div>
       <div className="dish-side">
         <p className="price">
@@ -93,30 +118,66 @@ export function Choice({
             </small>
           )}
         </p>
-        <button
-          className="add"
+        <Action
+          className={inCart ? "add in-cart" : "add"}
+          id={"add-" + i.dish_id}
+          reason={
+            pending
+              ? "Adding this dish to your cart."
+              : "Wait for your menu and cart to finish updating."
+          }
           disabled={disabled}
-          aria-label={"Add " + i.name}
+          aria-busy={pending}
+          aria-label={
+            "Add " +
+            i.name +
+            " from " +
+            i.restaurant.name +
+            (inCart
+              ? ". " + inCart + " in cart. Add " + i.quantity + " more."
+              : "")
+          }
           onClick={onAdd}
         >
-          <Plus size={17} aria-hidden /> Add
-        </button>
+          {pending ? (
+            <>
+              <span className="pulse" aria-hidden />
+              Adding…
+            </>
+          ) : inCart ? (
+            <span className="added" key={inCart}>
+              <span aria-hidden>
+                <Check size={17} strokeWidth={2.8} />
+                <Plus size={17} />
+              </span>
+              {inCart} in cart
+            </span>
+          ) : (
+            <>
+              <Plus size={17} aria-hidden /> Add
+            </>
+          )}
+        </Action>
       </div>
       <details className="why">
         <summary>Why this fits</summary>
         <ul>
+          {reason && <li>{reason}</li>}
           <li>
             {diets[i.veg_type]}
             {i.jain_friendly ? ", Jain-friendly" : ""}
           </li>
           <li>
-            {i.quantity} × {money(i.unit_price)}, within your {money(p.budget)}{" "}
+            {i.quantity} × {money(i.unit_price)}, within your {money(budget)}{" "}
             order limit
           </li>
           <li>
-            Listed allergens:{" "}
-            {i.allergens.join(", ").replaceAll("_", " ") || "none"}. The menu
-            can’t rule out cross-contact.
+            {p.allergens.length
+              ? "No " +
+                p.allergens.join(", ").replaceAll("_", " ") +
+                " listed. "
+              : ""}
+            The menu can’t rule out cross-contact.
           </li>
         </ul>
       </details>
@@ -124,101 +185,229 @@ export function Choice({
   );
 }
 
+export function Comparison({
+  items,
+  inspect,
+}: {
+  items: Item[];
+  inspect: (id: string) => void;
+}) {
+  return (
+    <table className="pick-comparison">
+      <caption>Choose a dish to see its details</caption>
+      <thead>
+        <tr>
+          <th scope="col">Dish</th>
+          <th scope="col">Total</th>
+          <th scope="col">Time</th>
+          <th scope="col">Rating</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item) => (
+          <tr key={item.dish_id}>
+            <th scope="row">
+              <button onClick={() => inspect(item.dish_id)}>
+                {item.quantity > 1 && item.quantity + " × "}
+                {item.name}
+                <small>{item.restaurant.name}</small>
+              </button>
+            </th>
+            <td>{money(item.line_total)}</td>
+            <td>{item.eta_minutes} min</td>
+            <td>
+              {item.rating.toFixed(1)}
+              <span className="sr-only"> out of 5</span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export type Trace = { name: string; ms?: number; summary?: string };
-/** The real MCP calls behind a reply, shown plainly rather than hidden. */
+const progress: Record<string, string> = {
+  search_restaurants: "Finding dishes…",
+  get_menu: "Checking the menu…",
+  view_cart: "Checking your cart…",
+  add_to_cart: "Updating your cart…",
+  preview_order: "Checking prices…",
+  place_order: "Placing your order…",
+  track_order: "Checking delivery…",
+  cancel_order: "Cancelling your order…",
+};
 export function Steps({ trace }: { trace: Trace[] }) {
   if (!trace.length) return null;
+  const current = trace.at(-1)!;
   return (
-    <ol className="steps" aria-label="What Genie checked">
-      {trace.map((t, k) => (
-        <li key={k} className={t.ms === undefined ? "running" : undefined}>
-          {t.ms === undefined ? (
-            <span className="pulse" aria-hidden />
-          ) : (
-            <Check size={14} aria-hidden />
-          )}
-          <span>{t.ms === undefined ? "Working…" : t.summary}</span>
-          <code>{t.name}</code>
-          {t.ms !== undefined && <span className="ms">{t.ms} ms</span>}
+    <>
+      {current.ms === undefined && (
+        <p className="working">
+          <span className="pulse" aria-hidden />
+          {progress[current.name] ?? "Working…"}
+        </p>
+      )}
+      <details className="activity">
+        <summary>What Genie checked</summary>
+        <ol className="steps" aria-label="What Genie checked">
+          {trace.map((t, k) => (
+            <li key={k} className={t.ms === undefined ? "running" : undefined}>
+              {t.ms === undefined ? (
+                <span className="pulse" aria-hidden />
+              ) : (
+                <Check size={14} aria-hidden />
+              )}
+              <span>{t.ms === undefined ? "Working…" : t.summary}</span>
+              <code>{t.name}</code>
+              {t.ms !== undefined && <span className="ms">{t.ms} ms</span>}
+            </li>
+          ))}
+        </ol>
+      </details>
+    </>
+  );
+}
+
+export function CheckoutProgress({
+  step,
+  highValue,
+}: {
+  step: "cart" | "review" | "confirm" | "placed";
+  highValue: boolean;
+}) {
+  const stages = [
+    "Cart",
+    "Review",
+    ...(highValue ? ["Confirm"] : []),
+    "Placed",
+  ];
+  const current =
+    step === "placed"
+      ? stages.length - 1
+      : step === "confirm"
+        ? 2
+        : step === "review"
+          ? 1
+          : 0;
+  return (
+    <ol className="checkout-progress" aria-label="Checkout progress">
+      {stages.map((name, i) => (
+        <li
+          key={name}
+          aria-current={current === i ? "step" : undefined}
+          data-done={i < current}
+        >
+          <span className="step-number" aria-hidden>
+            {i < current || step === "placed" ? (
+              <Check size={14} strokeWidth={3} />
+            ) : (
+              i + 1
+            )}
+          </span>
+          {name}
         </li>
       ))}
     </ol>
   );
 }
-
 export function Quote({
   preview,
   loading,
   decide,
+  edit,
+  listen,
 }: {
   preview: Preview;
   loading: boolean;
   decide: (yes: boolean) => void;
+  edit: () => void;
+  listen: ReactNode;
 }) {
   const id = useId();
   const second = preview.stage === 2;
   const twice = preview.total > 2000 && preview.stage === 1;
   return (
     <article className="quote" tabIndex={-1} aria-labelledby={id}>
-      <header>
-        <p className="eyebrow">
-          {second ? "Final confirmation" : "Review your order"}
-        </p>
-        <h3 id={id}>{preview.items[0].restaurant.name}</h3>
-      </header>
-      <ul className="bill">
-        {preview.items.map((i) => (
-          <li key={i.dish_id}>
-            <span className="what">
-              <Diet type={i.veg_type} />
-              <span>
-                {i.quantity} × {i.name}
+      <CheckoutProgress
+        step={second ? "confirm" : "review"}
+        highValue={twice || second}
+      />
+      <div className="summary">
+        <header>
+          <div className="review-head">
+            <p className="eyebrow">
+              {second ? "Final confirmation" : "Review your order"}
+            </p>
+            <div className="reply-controls">
+              {listen}
+              <Action className="text" disabled={loading} onClick={edit}>
+                Edit cart
+              </Action>
+            </div>
+          </div>
+          <h3 id={id}>{preview.items[0].restaurant.name}</h3>
+        </header>
+        <ul className="bill">
+          {preview.items.map((i) => (
+            <li key={i.dish_id}>
+              <span className="what">
+                <Diet type={i.veg_type} />
+                <span>
+                  {i.quantity} × {i.name}
+                </span>
               </span>
-            </span>
-            <span className="leader" aria-hidden />
-            <span className="amount">{money(i.line_total)}</span>
-          </li>
-        ))}
-      </ul>
-      <dl className="sums">
-        <div>
-          <dt>Delivery and taxes</dt>
-          <dd>{money(preview.fees)}</dd>
-        </div>
-        <div className="total">
-          <dt>Total</dt>
-          <dd>{money(preview.total)}</dd>
-        </div>
-      </dl>
-      <p className="meta">
-        <MapPin size={15} aria-hidden /> {preview.destination} (
-        {source(preview.location_source)}) · <Clock3 size={15} aria-hidden />{" "}
-        about {preview.eta_minutes} min
-      </p>
-      {(twice || second) && (
-        <p className="note warn">
-          Orders above ₹2,000 are confirmed twice, so you see the amount again
-          before anything is placed.
+              <span className="leader" aria-hidden />
+              <span className="amount">{money(i.line_total)}</span>
+            </li>
+          ))}
+        </ul>
+        <dl className="sums">
+          <div>
+            <dt>Delivery and taxes</dt>
+            <dd>{money(preview.fees)}</dd>
+          </div>
+          <div className="total">
+            <dt>Total</dt>
+            <dd>{money(preview.total)}</dd>
+          </div>
+        </dl>
+        <p className="meta">
+          <span>
+            <MapPin size={15} aria-hidden /> {preview.destination} (
+            {source(preview.location_source)})
+          </span>
+          <span>
+            <Clock3 size={15} aria-hidden /> about {preview.eta_minutes} min
+          </span>
         </p>
-      )}
-      <p className="ask">{preview.question}</p>
-      <div className="actions">
-        <button disabled={loading} onClick={() => decide(false)}>
-          Decline
-        </button>
-        <button
-          disabled={loading}
-          className="primary"
-          onClick={() => decide(true)}
-        >
-          <Check size={18} aria-hidden />
-          {twice ? "Continue" : "Confirm"} {money(preview.total)}
-        </button>
       </div>
-      <p className="fine">
-        Price held until {time(preview.expires_at)}. Simulated order: nothing is
-        charged.
-      </p>
+      <div className="approval">
+        {(twice || second) && (
+          <p className="note warn">
+            Orders above ₹2,000 are confirmed twice, so you see the amount again
+            before anything is placed.
+          </p>
+        )}
+        <p className="ask">{preview.question}</p>
+        <div className="actions">
+          <Action disabled={loading} onClick={() => decide(false)}>
+            Decline
+          </Action>
+          <Action
+            disabled={loading}
+            className="primary"
+            onClick={() => decide(true)}
+          >
+            <Check size={18} aria-hidden />
+            {twice ? "Continue" : "Confirm"} {money(preview.total)}
+          </Action>
+        </div>
+        <p className="fine">
+          Price held until {time(preview.expires_at)}. Simulated order: nothing
+          is charged.
+        </p>
+      </div>
     </article>
   );
 }
@@ -241,6 +430,7 @@ export function Tracking({
   cancel: () => void;
   loading: boolean;
 }) {
+  const [expanded, expand] = useState(false);
   const [offline, set] = useState(false);
   const id = useId();
   const terminal = ["CANCELLED", "DELIVERED"].includes(value.status);
@@ -261,23 +451,43 @@ export function Tracking({
   const headline = value.status === "CANCELLED" ? "Cancelled" : stages[at][2];
   return (
     <article
+      tabIndex={-1}
       className="tracking"
       data-status={value.status}
       aria-labelledby={id}
     >
+      {value.status === "PLACED" && (
+        <CheckoutProgress step="placed" highValue={value.total > 2000} />
+      )}
       <div className="track-head">
         <div>
-          <p className="eyebrow">
-            Order #{value.order_id.slice(0, 8)} ·{" "}
-            {value.receipt.items[0]?.restaurant.name}
-          </p>
           <h3 id={id} aria-live="polite">
-            {headline}
+            <span key={value.status}>{headline}</span>
           </h3>
+          <p>
+            {value.receipt.items[0]?.restaurant.name} · Order #
+            {value.order_id.slice(0, 8)}
+          </p>
         </div>
         <strong className="amount">{money(value.total)}</strong>
       </div>
-      {value.status !== "CANCELLED" && (
+      <div className="track-controls">
+        <p className="meta">
+          {terminal
+            ? "Simulated order"
+            : "About " + value.eta_minutes + " min from placing"}
+        </p>
+        {!terminal && (
+          <button
+            className="quiet"
+            aria-expanded={expanded}
+            onClick={() => expand(!expanded)}
+          >
+            {expanded ? "Hide tracking" : "Track order"}
+          </button>
+        )}
+      </div>
+      {expanded && value.status !== "CANCELLED" && (
         <ol className="track">
           {stages.map(([s, label], k) => (
             <li
@@ -295,18 +505,24 @@ export function Tracking({
           ))}
         </ol>
       )}
-      <p className="meta">
-        {value.status === "CANCELLED"
-          ? "Nothing will be delivered. Simulated orders are never charged."
-          : `About ${value.eta_minutes} min from placing · simulated delivery`}
-      </p>
+      {expanded && (
+        <ul className="past-items">
+          {value.receipt.items.map((i) => (
+            <li key={i.dish_id}>
+              {i.quantity} × {i.name}
+            </li>
+          ))}
+        </ul>
+      )}
       {offline && !terminal && (
         <p className="note">Reconnecting to delivery updates…</p>
       )}
       {value.can_cancel && (
-        <button className="quiet" disabled={loading} onClick={cancel}>
-          Cancel order
-        </button>
+        <div className="cancel-area">
+          <Action className="cancel-order" disabled={loading} onClick={cancel}>
+            Cancel order
+          </Action>
+        </div>
       )}
     </article>
   );
@@ -342,10 +558,7 @@ export function Past({
   if (!orders.length)
     return (
       <div className="cart-empty">
-        <ReceiptText size={28} aria-hidden />
-        <p>
-          <strong>No orders yet</strong>
-        </p>
+        <h3>No orders yet</h3>
         <p>Orders you place will appear here, ready to repeat.</p>
       </div>
     );
@@ -387,16 +600,21 @@ export function Past({
                 <div className="past-foot">
                   <strong className="amount">{money(o.total)}</strong>
                   {done ? (
-                    <button
+                    <Action
                       className="quiet"
                       disabled={loading || blocked}
+                      reason={
+                        blocked
+                          ? "Review or empty your current cart before ordering again."
+                          : "Wait for the current order to finish updating."
+                      }
                       aria-label={`Order again: ${place}, ${date}`}
                       onClick={() => again(o)}
                     >
                       <RotateCcw size={17} aria-hidden /> Order again
-                    </button>
+                    </Action>
                   ) : (
-                    <small>In progress · tracked in the chat</small>
+                    <small>In progress · tracking on home screen</small>
                   )}
                 </div>
               </article>

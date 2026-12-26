@@ -1,15 +1,24 @@
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import type { StartModel } from "./plan.ts";
 import { conversationRoutes } from "./turns.ts";
 import express from "express";
 import { ZodError, z } from "zod";
 import { authRoutes, principal } from "./auth.ts";
 import { db, origin, port, Problem, tx } from "./db.ts";
-import { run, status } from "./commerce.ts";
+import { discover, run, status } from "./commerce.ts";
 import { mcpRoute } from "./mcp.ts";
 import { usual } from "./history.ts";
 import { reportRoutes } from "./report.ts";
 import type { Tool } from "./tools.ts";
+const compress = promisify(gzip);
+function acceptsGzip(req: express.Request) {
+  return (
+    req.headers["accept-encoding"] &&
+    req.acceptsEncodings("gzip", "identity") === "gzip"
+  );
+}
 export function createApp(model?: StartModel) {
   const app = express();
   app.disable("x-powered-by");
@@ -70,11 +79,24 @@ export function createApp(model?: StartModel) {
     app.post("/api" + path, async (req, res) => {
       const body = z.record(z.string(), z.unknown()).parse(req.body ?? {});
       res.json(
-        await run(res.locals.user.owner, name, { ...body, ...req.params }),
+        await run(
+          res.locals.user.owner,
+          name,
+          { ...body, ...req.params },
+          true,
+        ),
       );
     });
+  app.get("/api/discover", async (req, res) => {
+    const body = JSON.stringify(await discover(res.locals.user.owner));
+    res.vary("Accept-Encoding").type("json");
+    if (body.length >= 1024 && acceptsGzip(req)) {
+      const compressed = await compress(body);
+      res.set("Content-Encoding", "gzip").send(compressed);
+    } else res.send(body);
+  });
   app.get("/api/cart", async (_, res) => {
-    res.json(await run(res.locals.user.owner, "view_cart", {}));
+    res.json(await run(res.locals.user.owner, "view_cart", {}, true));
   });
   // A repeat dish from completed orders, re-checked now. Offered only; never ordered.
   app.get("/api/usual", async (_, res) => {
@@ -83,7 +105,7 @@ export function createApp(model?: StartModel) {
       rows: [u],
     } = await db.query("SELECT profile FROM users WHERE id=$1", [owner]);
     const item = u.profile.personalization
-      ? await usual(owner, (name, args) => run(owner, name, args), {})
+      ? await usual(owner, (name, args) => run(owner, name, args, true), {})
       : undefined;
     res.json({ item: item ?? null });
   });
@@ -124,6 +146,36 @@ export function createApp(model?: StartModel) {
   app.use("/api", (_, res) => {
     res.status(404).json({ code: "NOT_FOUND" });
   });
+  // Only Vite's fingerprinted public files can be reused across sessions.
+  // The HTML shell, API and streamed turns keep the no-store default.
+  app.get(
+    /^\/assets\/[\w.-]+-[\w-]{8}\.(?:js|css|webp|woff2)$/,
+    (req, res, next) => {
+      const file = req.path.slice("/assets/".length);
+      const text = /\.(js|css)$/.test(file);
+      if (text) res.vary("Accept-Encoding");
+      const zipped = text && acceptsGzip(req);
+      res.sendFile(
+        file + (zipped ? ".gz" : ""),
+        {
+          root: "web/dist/assets",
+          headers: {
+            "Cache-Control": "public, max-age=31536000, immutable",
+            ...(zipped && {
+              "Content-Encoding": "gzip",
+              "Content-Type": file.endsWith(".js")
+                ? "text/javascript"
+                : "text/css",
+            }),
+          },
+        },
+        (err) => {
+          if (err)
+            next("status" in err && err.status === 404 ? undefined : err);
+        },
+      );
+    },
+  );
   app.use(express.static("web/dist"));
   const errors: express.ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) {

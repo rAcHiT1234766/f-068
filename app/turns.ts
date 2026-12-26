@@ -1,4 +1,11 @@
 import { usual } from "./history.ts";
+import {
+  answerPicks,
+  followUp,
+  type PickAnswer,
+  type Search,
+} from "./followups.ts";
+import { checkReview } from "./commerce.ts";
 import type { Proposal } from "./adjust.ts";
 import {
   createCipheriv,
@@ -96,6 +103,7 @@ const turn = z.strictObject({
       z.strictObject({
         action: z.literal("relax"),
         limit: z.enum([
+          "all",
           "diet",
           "max_total",
           "max_eta_minutes",
@@ -111,6 +119,7 @@ const turn = z.strictObject({
 type Relax = { limit: string; allergen?: string };
 // One temporary limit removed; every other limit is kept as it was.
 function without(r: Limits, { limit, allergen }: Relax): Limits {
+  if (limit === "all") return {};
   const next = { ...r };
   if (limit === "spice") {
     delete next.min_spice;
@@ -123,6 +132,7 @@ function without(r: Limits, { limit, allergen }: Relax): Limits {
   return next;
 }
 function holds(r: Limits, { limit, allergen }: Relax) {
+  if (limit === "all") return Object.keys(r).length > 0;
   if (limit === "spice")
     return r.min_spice !== undefined || r.max_spice !== undefined;
   if (limit === "allergen")
@@ -136,6 +146,7 @@ const dietLimit = {
   nonveg: "diet",
 } as const;
 function named(r: Limits, { limit, allergen }: Relax) {
+  if (limit === "all") return "all temporary order limits";
   if (limit === "max_total") return `the ₹${r.max_total} order limit`;
   if (limit === "max_eta_minutes")
     return `the ${r.max_eta_minutes}-minute delivery limit`;
@@ -154,14 +165,6 @@ const blocks = new Set([
   "BUDGET_EXCEEDED",
   "CITY_MISMATCH",
 ]);
-type Search = {
-  tool: "search_restaurants" | "get_menu";
-  query?: string;
-  cuisine?: string;
-  restaurant_name?: string;
-  restaurant_id?: string;
-  quantity?: number;
-};
 // The text filters of the latest search, so removing a limit can repeat it.
 function lastSearch(tool: Search["tool"], args: Record<string, unknown>) {
   const pick = (k: string) =>
@@ -173,6 +176,13 @@ function lastSearch(tool: Search["tool"], args: Record<string, unknown>) {
     restaurant_name: pick("restaurant_name"),
     restaurant_id: tool === "get_menu" ? pick("restaurant_id") : undefined,
     quantity: typeof args.quantity === "number" ? args.quantity : undefined,
+    max_price: typeof args.max_price === "number" ? args.max_price : undefined,
+    min_rating:
+      typeof args.min_rating === "number" ? args.min_rating : undefined,
+    min_restaurant_rating:
+      typeof args.min_restaurant_rating === "number"
+        ? args.min_restaurant_rating
+        : undefined,
   } satisfies Search;
 }
 type Trace = { name: Tool; ms: number; summary: string };
@@ -181,6 +191,7 @@ type Message = {
   text: string;
   trace?: Trace[];
   items?: Item[];
+  followUp?: PickAnswer;
 };
 type Pending = {
   encrypted: string;
@@ -240,6 +251,11 @@ function gate(row: { id: string; revision: number; state: State }) {
     messages: row.state.messages ?? [],
     preview: row.state.pending?.preview,
     budgetQuestion: row.state.budget?.question,
+    budgetChange: row.state.budget && {
+      dish_id: row.state.budget.id,
+      quantity: row.state.budget.qty,
+      version: row.state.budget.version,
+    },
     adjustQuestion: row.state.adjust?.question,
     // Temporary limits for this order; saved preferences apply on top.
     rules: row.state.rules ?? {},
@@ -317,6 +333,7 @@ export function conversationRoutes(app: Express, model?: StartModel) {
         "Refresh the conversation and try again.",
       );
     const state: State = { messages: [], ...session.state };
+    const question = !control ? followUp(message) : undefined;
     const { pending, budget, adjust } = state;
     delete state.pending;
     delete state.budget;
@@ -381,7 +398,11 @@ export function conversationRoutes(app: Express, model?: StartModel) {
           ) as Result<T>;
           summary = summarize(data);
           if (name === "add_to_cart") emit("cart_updated", { cart: data });
-          if (name === "search_restaurants" || name === "get_menu")
+          // Looking up a pick's current price must not replace the diner's search.
+          if (
+            !question &&
+            (name === "search_restaurants" || name === "get_menu")
+          )
             state.search = lastSearch(name, args);
           return data;
         } catch (e) {
@@ -422,12 +443,21 @@ export function conversationRoutes(app: Express, model?: StartModel) {
         }
       }
       const kind = intent(message);
-      const edit = async (cart: Cart, id: string, qty: number) => {
+      const edit = async (
+        cart: Cart,
+        id: string,
+        qty: number,
+        inCart = false,
+      ) => {
         const item = cart.items.find((i) => i.dish_id === id);
         if (!item)
           throw new Problem("CART_CHANGED", "Choose the current dish again.");
         const projected = cart.total + (qty - item.quantity) * item.unit_price;
-        if (projected > cart.budget && projected <= p.budget) {
+        if (
+          projected >
+            Math.min(cart.budget, state.rules?.max_total ?? cart.budget) &&
+          projected <= p.budget
+        ) {
           const max = Math.min(Math.ceil(projected / 10) * 10, p.budget);
           const question = tr(
             `That would cost ₹${projected}. Raise this order’s limit to ₹${max}?`,
@@ -438,21 +468,40 @@ export function conversationRoutes(app: Express, model?: StartModel) {
           emit("budget_required", { question });
           return;
         }
-        await review(
-          await invoke("add_to_cart", {
-            dish_id: id,
-            quantity: qty,
-            operation: "set",
-            order_constraints: state.rules,
-            expected_version: cart.version,
-            request_id: randomUUID(),
-          }),
-        );
+        const updated = await invoke("add_to_cart", {
+          dish_id: id,
+          quantity: qty,
+          operation: "set",
+          order_constraints: state.rules,
+          expected_version: cart.version,
+          request_id: randomUUID(),
+        });
+        if (inCart)
+          say("Cart updated. The new total is ₹" + updated.total + ".");
+        else await review(updated);
       };
-      if (control?.action === "explore") {
+      if (question) {
+        const cart = await invoke("view_cart", {});
+        const rules = combine(cart.order_constraints, state.rules ?? {});
+        const result = await answerPicks(
+          question,
+          state.options ?? [],
+          state.search,
+          rules,
+          invoke,
+        );
+        state.options = reply.items = result.items;
+        reply.followUp = result.minimum ? "minimum" : question;
+        emit("candidates", {
+          items: reply.items,
+          followUp: reply.followUp,
+        });
+        say(result.text);
+      } else if (control?.action === "explore") {
         const cart = await invoke("view_cart", {});
         state.rules = combine(
           cart.order_constraints,
+          state.rules ?? {},
           control.order_constraints,
         );
         const found = await invoke("search_restaurants", {
@@ -513,7 +562,7 @@ export function conversationRoutes(app: Express, model?: StartModel) {
             if (!(e instanceof Problem) || !blocks.has(e.code)) throw e;
             skipped.push(`Skipped ${line.name}. ${e.message}`);
           }
-        state.rules = current.order_constraints;
+        if (current.items.length) state.rules = current.order_constraints;
         state.options = [];
         const number = past.order_id.slice(0, 8);
         const added = current.items.length;
@@ -577,17 +626,14 @@ export function conversationRoutes(app: Express, model?: StartModel) {
           const current = await invoke("view_cart", {});
           if (current.version !== params.expected_version || !params.quantity)
             throw new Problem("CART_CHANGED", "Refresh and try again.");
-          await edit(current, params.dish_id, params.quantity);
+          await edit(current, params.dish_id, params.quantity, true);
         } else {
-          const fromChat = state.options?.some(
-            (i) => i.dish_id === params.dish_id,
-          );
           const cart = await invoke("add_to_cart", {
             ...params,
             request_id: randomUUID(),
-            order_constraints: fromChat ? state.rules : undefined,
+            order_constraints: state.rules,
           });
-          state.rules = cart.order_constraints;
+          if (cart.items.length) state.rules = cart.order_constraints;
           const line = cart.items.find((i) => i.dish_id === params.dish_id);
           if (!cart.items.length) state.options = [];
           say(
@@ -605,6 +651,8 @@ export function conversationRoutes(app: Express, model?: StartModel) {
           );
         }
       } else if (control?.action === "preview") {
+        if (state.rules)
+          await checkReview(owner, control.expected_version, state.rules);
         await present(
           await invoke("preview_order", {
             expected_version: control.expected_version,
@@ -773,7 +821,7 @@ export function conversationRoutes(app: Express, model?: StartModel) {
               ),
             );
           else {
-            state.rules = {
+            const milder = {
               ...rules,
               min_spice: 0,
               max_spice: selected.spice_level - 1,
@@ -781,7 +829,7 @@ export function conversationRoutes(app: Express, model?: StartModel) {
             const matches = await invoke("get_menu", {
               restaurant_id: selected.restaurant_id,
               quantity: selected.quantity,
-              order_constraints: state.rules,
+              order_constraints: milder,
               limit: 3,
             });
             const replacement = matches.items[0];
@@ -792,17 +840,18 @@ export function conversationRoutes(app: Express, model?: StartModel) {
                   "Is restaurant mein isse kam spicy option nahi hai. Aapka cart waisa hi hai.",
                 ),
               );
-            else
-              await review(
-                await invoke("add_to_cart", {
-                  operation: "swap",
-                  dish_id: replacement.dish_id,
-                  replace_dish_id: selected.dish_id,
-                  expected_version: cart.version,
-                  order_constraints: state.rules,
-                  request_id: randomUUID(),
-                }),
-              );
+            else {
+              const swapped = await invoke("add_to_cart", {
+                operation: "swap",
+                dish_id: replacement.dish_id,
+                replace_dish_id: selected.dish_id,
+                expected_version: cart.version,
+                order_constraints: milder,
+                request_id: randomUUID(),
+              });
+              state.rules = swapped.order_constraints;
+              await review(swapped);
+            }
           }
         } else {
           state.rules = combine(rules, extract(message));

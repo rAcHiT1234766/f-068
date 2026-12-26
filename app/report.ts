@@ -38,10 +38,10 @@ type Review = {
   notes: Record<number, string>;
 };
 const files = {
-  rows: "evidence/live.jsonl",
-  summary: "evidence/live.summary.json",
-  review: "evidence/live.review.json",
-  retry: "evidence/retry-26.jsonl",
+  rows: "evals/reports/live.jsonl",
+  summary: "evals/reports/live.summary.json",
+  review: "evals/reports/live.review.json",
+  retry: "evals/reports/retry-26.jsonl",
 };
 const meaning: Record<string, string> = {
   passed:
@@ -102,8 +102,8 @@ export function render(s: Summary, rows: Row[], review?: Review) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Genie live evaluation</title>
 <style>
-:root{color-scheme:light dark;--link:#0b566e;--red:#a8261b;--green:#1c6b44;--amber:#7a4e00;--gray:#43504e;--line:#dcdcd3;--bg:#f4f3ee;--card:#fff;--text:#13201f;--focus:#1a56db}
-@media (prefers-color-scheme:dark){:root{--link:#8fd0e2;--red:#ff8a7a;--green:#86d9a6;--amber:#f3c86e;--gray:#bccbc8;--line:#293836;--bg:#0d1514;--card:#152020;--text:#e8f1ef;--focus:#8ab4f8}}
+:root{color-scheme:light dark;--link:#903619;--red:#ab183b;--green:#1c6949;--amber:#754008;--gray:#5f483b;--line:#eadfd4;--bg:#fffaf2;--card:#fffef9;--text:#322019;--focus:#823210}
+@media (prefers-color-scheme:dark){:root{--link:#ffb793;--red:#ff9eae;--green:#95ddac;--amber:#ffd881;--gray:#efdbcb;--line:#4e3b31;--bg:#1f1713;--card:#2d221c;--text:#fff4e8;--focus:#fdc899}}
 *{box-sizing:border-box}html{font-size:100%}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.55 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:70rem;margin:0 auto;padding:1.5rem 1rem 3rem}h1{font:600 1.75rem/1.2 Georgia,"Fraunces",serif;letter-spacing:-.01em;margin:0 0 .25rem}a{color:var(--link);text-underline-offset:.2em}:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .meta,small,summary{color:var(--gray);font-size:.875rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));gap:.75rem;margin:1.25rem 0}

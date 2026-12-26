@@ -33,7 +33,7 @@ test("the published review matches the original attempts and the v1 catalogue", 
     "dishes",
     "restaurants",
   ])) as [Intent[], Dish[], Store[]];
-  const raw = readFileSync("evidence/live.jsonl", "utf8").replaceAll(
+  const raw = readFileSync("evals/reports/live.jsonl", "utf8").replaceAll(
     "\r\n",
     "\n",
   );
@@ -41,9 +41,11 @@ test("the published review matches the original attempts and the v1 catalogue", 
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line));
-  const review = JSON.parse(readFileSync("evidence/live.review.json", "utf8"));
+  const review = JSON.parse(
+    readFileSync("evals/reports/live.review.json", "utf8"),
+  );
   const retry: Attempt = JSON.parse(
-    readFileSync("evidence/retry-26.jsonl", "utf8"),
+    readFileSync("evals/reports/retry-26.jsonl", "utf8"),
   );
   assert.equal(createHash("sha256").update(raw).digest("hex"), review.sha256);
   assert.deepEqual(

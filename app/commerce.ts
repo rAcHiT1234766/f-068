@@ -302,10 +302,53 @@ export async function status(
     receipt: o.receipt,
   };
 }
+// Web search, repeat suggestions and direct cart edits share the current
+// conversation's restrictions, including before the first cart write.
+async function browserRules(c: DB, b: Basket) {
+  const {
+    rows: [row],
+  } = await c.query(
+    "SELECT state->'rules' AS rules FROM conversations WHERE owner=$1",
+    [b.owner],
+  );
+  return combine(b.rules, row?.rules ?? {});
+}
+
+// A new limit can be chosen after a dish was added. Check the current
+// selection before opening an explicit review, without editing the cart.
+export async function checkReview(
+  owner: string,
+  version: number,
+  rules: Limits,
+) {
+  return tx(async (c) => {
+    const b = await load(c, owner);
+    if (b.version !== version) throw changed();
+    await price(c, { ...b, rules: combine(b.rules, rules) });
+  });
+}
+
+export async function discover(owner: string) {
+  return tx(async (c) => {
+    const b = await load(c, owner);
+    const rules = await browserRules(c, b);
+    // Same bounded city catalogue as search. Filter before serialising so
+    // client-side sorting, paging and order history never suggest blocked items.
+    const { items, message } = await search(c, b.p, {
+      quantity: 1,
+      cursor: 0,
+      limit: 3000,
+      order_constraints: rules,
+    });
+    return { items, rules, message };
+  });
+}
+
 export async function run<K extends Tool>(
   owner: string,
   name: K,
   raw: unknown,
+  browser = false,
 ): Promise<Result<K>> {
   const args = input[name].parse(raw);
   return tx(async (c) => {
@@ -328,7 +371,26 @@ export async function run<K extends Tool>(
         return past.result;
       }
     }
+    if (
+      browser &&
+      (name === "search_restaurants" ||
+        name === "get_menu" ||
+        name === "add_to_cart")
+    ) {
+      const scoped = args as Args<"search_restaurants" | "add_to_cart">;
+      scoped.order_constraints = combine(
+        await browserRules(c, b),
+        scoped.order_constraints ?? {},
+      );
+    }
     let data: unknown;
+    if (
+      browser &&
+      (name === "view_cart" ||
+        name === "preview_order" ||
+        name === "place_order")
+    )
+      b.rules = await browserRules(c, b);
     switch (name) {
       case "search_restaurants":
       case "get_menu":
@@ -345,6 +407,11 @@ export async function run<K extends Tool>(
         break;
       case "place_order":
         data = await place(c, b, args as Args<"place_order">);
+        if (browser)
+          await c.query(
+            "UPDATE conversations SET state=state-'rules'-'pending'-'budget'-'adjust'-'options'-'search',revision=revision+1 WHERE owner=$1",
+            [owner],
+          );
         break;
       case "track_order":
       case "cancel_order":

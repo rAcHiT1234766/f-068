@@ -147,6 +147,14 @@ export async function plan(
       }
       if (event.error) {
         console.error("provider failure", event.error, event.detail ?? "");
+        // A successful catalogue lookup is still usable if the provider fails
+        // on its next round. Never reuse another turn's options or infer a write.
+        if (searched && items.length && !responded && !signal.aborted) {
+          say(
+            "Genie couldn’t finish the reply. These menu matches meet your limits. Your cart is unchanged.",
+          );
+          return { items, rules };
+        }
         throw new Problem(
           event.error,
           event.error === "RATE_LIMITED"
@@ -293,6 +301,24 @@ export async function plan(
                   " Would you like to change one of these limits?",
               );
               return { items, rules };
+            }
+          }
+          // A request for ideas can include other dishes under the same filters.
+          // Never broaden a request to order a specific dish.
+          if (ctx.browse && a.query && result.blocked?.matched === 0) {
+            const alternatives = await invoke(name, {
+              ...a,
+              query: undefined,
+              cursor: 0,
+              limit: 3,
+              order_constraints: rules,
+            });
+            if (alternatives.items.length) {
+              say(
+                result.message +
+                  " These are different dishes within your limits. Your cart is unchanged.",
+              );
+              return { items: alternatives.items, rules };
             }
           }
           // Safety blocks are never relaxed; offer verified safe dishes instead.

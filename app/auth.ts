@@ -194,7 +194,7 @@ export function authRoutes(app: Express) {
       ]);
       await invalidate(c, owner);
       await c.query(
-        "UPDATE conversations SET state='{}', revision=revision+1,busy_until=NULL WHERE owner=$1",
+        "UPDATE conversations SET state=jsonb_strip_nulls(jsonb_build_object('rules',state->'rules')), revision=revision+1,busy_until=NULL WHERE owner=$1",
         [owner],
       );
     });

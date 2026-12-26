@@ -4,7 +4,7 @@
 export type Theme = "system" | "light" | "dark";
 const key = "twiggy-theme";
 const system = matchMedia("(prefers-color-scheme: dark)");
-const bar = { light: "#ffffff", dark: "#152020" } as const;
+const bar = { light: "#fffaf2", dark: "#1f1713" } as const;
 
 export function savedTheme(): Theme {
   try {
