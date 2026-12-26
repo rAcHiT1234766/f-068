@@ -1,0 +1,275 @@
+/* ---------- Sign up and sign in ---------- */
+.opening {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--ink-2);
+}
+.bowl {
+  width: 1.2em;
+  height: 1.1em;
+  color: var(--brand-text);
+}
+.opening .bowl {
+  width: 2.75rem;
+  height: 2.5rem;
+}
+.opening {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding-block: 4rem;
+  margin-inline: auto;
+}
+.opening h1 {
+  font: 620 clamp(1.5rem, 6vw, 2rem)/1.15 var(--display);
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+.menu-loading > p {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 4rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.menu-loading .bowl {
+  width: 1.65rem;
+  height: 1.65rem;
+}
+.placeholder span {
+  display: block;
+  background: var(--line);
+  width: 74%;
+  height: 0.8rem;
+  border-radius: 0.3rem;
+}
+.placeholder .dish-body {
+  display: grid;
+  align-content: start;
+  gap: 0.7rem;
+}
+.placeholder .dish-body span:first-child {
+  height: 1.15rem;
+  width: 88%;
+}
+.placeholder .dish-body span:last-child {
+  width: 52%;
+}
+.placeholder .dish-side span:first-child {
+  width: 22%;
+  height: 1.15rem;
+}
+.placeholder .dish-side span:last-child {
+  width: min(46%, 6.5rem);
+  height: 2.75rem;
+  background: var(--brand-soft);
+  border-radius: 0.65rem;
+}
+.entry {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--surface);
+  padding: clamp(1.5rem, 4vh, 3rem) max(1.25rem, var(--gutter));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.entry-brand {
+  margin-top: auto;
+  margin-bottom: 1.75rem;
+  text-align: center;
+}
+.entry-intro {
+  display: none;
+}
+.demo-note {
+  margin-top: 0.75rem;
+  color: var(--ink-2);
+  font-size: 0.88rem;
+  text-wrap: balance;
+}
+.entry-brand::after {
+  content: "";
+  display: block;
+  height: clamp(5rem, 16vh, 10rem);
+  margin-top: 1rem;
+  background: url("../../assets/illustrations/kadai-small.webp") center /
+    contain no-repeat;
+  filter: var(--illustration);
+}
+.entry-brand .logo {
+  justify-content: center;
+  font-size: clamp(2.35rem, 6vw, 2.75rem);
+}
+.entry-brand .logo svg {
+  width: 1em;
+  height: 1em;
+}
+.entry-main {
+  width: min(100%, 23rem);
+  margin-bottom: auto;
+}
+.entry-main .account {
+  width: 100%;
+  gap: 1.5rem;
+}
+.entry-main .account:not(.signup) .account-creds {
+  gap: 1.125rem;
+}
+.entry-main .account:not(.signup) input {
+  min-height: 3rem;
+}
+.entry-main .account-actions {
+  gap: 0.95rem;
+}
+.password-field {
+  position: relative;
+}
+.password-field input {
+  padding-right: 3rem;
+}
+.password-field button {
+  position: absolute;
+  top: 50%;
+  right: 0.125rem;
+  transform: translateY(-50%);
+  width: 2.75rem;
+  min-height: 2.5rem;
+  padding: 0;
+  color: var(--ink-3);
+}
+.password-field button:hover:enabled {
+  color: var(--brand);
+  background: none;
+}
+@media (max-width: 57.99rem) {
+  .entry:has(.signup) {
+    padding-block: 1rem;
+  }
+  .entry:has(.signup) .entry-brand {
+    margin-bottom: 0.75rem;
+  }
+  .entry:has(.signup) .logo {
+    font-size: 2.125rem;
+  }
+  .entry:has(.signup) .entry-brand::after {
+    display: none;
+  }
+  .entry:has(.signup) .demo-note {
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+  }
+}
+@media (min-width: 58rem) {
+  .entry {
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-items: center;
+  }
+  .entry-brand {
+    align-self: stretch;
+    justify-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: clamp(2rem, 4vw, 5rem);
+    background: var(--brand-soft);
+    margin: 0;
+  }
+  .entry-brand::after {
+    width: min(100%, 28rem);
+    height: auto;
+    aspect-ratio: 3 / 2;
+    margin: 2.2rem 0;
+    order: 1;
+  }
+  .entry-intro {
+    display: block;
+    order: 2;
+    font-size: 1.1rem;
+  }
+  .entry-intro p {
+    font: 590 clamp(2.25rem, 4vw, 4rem)/1.06 var(--display);
+    max-width: 13ch;
+    margin: 0 auto 1rem;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+  .demo-note {
+    order: 3;
+  }
+  .entry-main {
+    padding-block: 2.5rem;
+    max-width: calc(100% - 4rem);
+    margin: 0;
+  }
+  .entry-main .account:not(.signup) .account-head h1 {
+    font-size: 2.25rem;
+  }
+}
+.entry-main:has(.signup) {
+  width: min(100%, 28rem);
+}
+.entry-main .signup {
+  gap: clamp(0.75rem, 1.6vh, 1rem);
+}
+.entry-main .account-head {
+  gap: 0;
+  text-align: center;
+}
+.entry-main .account-head h1 {
+  font-size: 1.5rem;
+  letter-spacing: -0.025em;
+}
+.entry-main .account-head h1:focus:not(:focus-visible) {
+  outline: none;
+}
+.signup fieldset {
+  gap: 0.5rem;
+}
+.signup legend {
+  margin-bottom: 0.375rem;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+.signup .field {
+  gap: 0.25rem;
+}
+.entry-main .field .label,
+.entry-main small {
+  line-height: 1.3;
+}
+.signup input,
+.signup select {
+  min-height: 2.5rem;
+  padding-block: 0.375rem;
+}
+.signup .account-actions .primary {
+  min-height: 2.75rem;
+  font-size: 1rem;
+}
+.entry-main .chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6.25rem, 100%), 1fr));
+  gap: 0.4rem;
+}
+.entry-main .chips button {
+  gap: 0.25rem;
+  min-height: 2.4rem;
+  padding: 0.3rem 0.45rem;
+  font-size: 0.9rem;
+  border-radius: var(--r-md);
+}
+.signup .account-creds {
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  align-items: start;
+  column-gap: 0.75rem;
+}
+.entry-main .switch {
+  min-height: 2.25rem;
+  font-size: 0.9375rem;
+}

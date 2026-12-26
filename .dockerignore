@@ -4,6 +4,7 @@
 !package-lock.json
 !requirements.txt
 !tsconfig.json
+!shared/**/*.ts
 !app/**/*.ts
 !app/**/*.py
 !migrations/*.sql

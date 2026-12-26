@@ -10,5 +10,5 @@
     "jsx": "react-jsx",
     "types": ["node", "vite/client"]
   },
-  "include": ["app", "scripts", "tests", "web", "evals"]
+  "include": ["app", "shared", "scripts", "tests", "web", "evals"]
 }

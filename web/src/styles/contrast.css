@@ -1,0 +1,63 @@
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme] {
+    --line: var(--field);
+    --line-strong: var(--field);
+    --ink-2: var(--ink);
+  }
+}
+@media (forced-colors: active) {
+  :is(.modes, .categories) button[aria-pressed="true"] {
+    border-bottom: 3px solid Highlight;
+  }
+  .diet,
+  .pips i,
+  .meter span,
+  .node,
+  .pulse {
+    forced-color-adjust: none;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+  .diet::after,
+  .pips i.on,
+  .meter span,
+  .pulse {
+    background: CanvasText;
+  }
+  .track li[data-state="done"] .node {
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+  .track li[data-state="now"] .node:empty::after {
+    background: CanvasText;
+  }
+  .track li::before {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+  .track li[data-state="done"]::before,
+  .track li[data-state="now"]::before {
+    background: Highlight;
+  }
+  /* Shapes that were drawn only with a background get an outline. */
+  .msg.user p,
+  .note,
+  .facts .tag,
+  .meter {
+    border: 1px solid CanvasText;
+  }
+  .chips button[aria-pressed="true"] {
+    border-width: 3px;
+  }
+  .segment:has(input:checked) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .status {
+    border: 1px solid CanvasText;
+  }
+}

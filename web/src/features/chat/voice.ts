@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Preview } from "./api.ts";
+import type { Preview } from "../../../../shared/contracts.ts";
 
 type Alternative = { transcript: string };
 type Heard = { isFinal: boolean; 0: Alternative };

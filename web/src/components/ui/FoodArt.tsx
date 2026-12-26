@@ -1,11 +1,11 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Soup } from "lucide-react";
-import mains from "./art/mains.webp";
-import mainsSmall from "./art/mains-small.webp";
-import sides from "./art/sides.webp";
-import sidesSmall from "./art/sides-small.webp";
-import specials from "./art/specials.webp";
-import specialsSmall from "./art/specials-small.webp";
+import mains from "../../assets/illustrations/mains.webp";
+import mainsSmall from "../../assets/illustrations/mains-small.webp";
+import sides from "../../assets/illustrations/sides.webp";
+import sidesSmall from "../../assets/illustrations/sides-small.webp";
+import specials from "../../assets/illustrations/specials.webp";
+import specialsSmall from "../../assets/illustrations/specials-small.webp";
 
 // Each locally bundled sheet has four rows of four dish illustrations.
 // Portion sizes share an image. Nutrition and dietary labels come from the menu.

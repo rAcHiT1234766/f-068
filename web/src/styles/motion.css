@@ -1,0 +1,310 @@
+/* A shared selection background moves between the two inputs. Keep the
+   wrapping buttons at large text sizes and the native forced-colour outline. */
+@media (min-width: 22rem) and (forced-colors: none) {
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    isolation: isolate;
+  }
+  .modes::before {
+    content: "";
+    grid-area: 1/1;
+    align-self: stretch;
+    z-index: -1;
+    border-radius: var(--r-md);
+    background: var(--brand-soft);
+    pointer-events: none;
+  }
+  .modes:has(button:last-child[aria-pressed="true"])::before {
+    translate: calc(100% + 0.25rem) 0;
+  }
+  .modes button:first-child {
+    grid-area: 1/1;
+  }
+  .modes button:last-child {
+    grid-area: 1/2;
+  }
+  .modes button[aria-pressed="true"] {
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* Motion is an enhancement. Keyboard focus, native dialogs and the order
+   state all update immediately, without waiting on an animation callback. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  button,
+  .segment,
+  .finder,
+  .node,
+  .track li::before {
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms ease,
+      scale 150ms var(--ease-out);
+  }
+  button:enabled:active {
+    scale: 0.975;
+    transition-duration: 70ms;
+  }
+  /* Firefox keeps transitions pending on controls inside closed details. */
+  .transcript:not([open]) button {
+    transition: none;
+  }
+  .modes::before {
+    transition: translate 240ms var(--ease-out);
+  }
+  .finder:focus-within {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent),
+      var(--shadow);
+  }
+  .finder .composer,
+  .finder .search {
+    animation: mode-in 180ms var(--ease-out);
+  }
+  .finder .composer {
+    --from: -0.5rem;
+  }
+  .finder .search {
+    --from: 0.5rem;
+  }
+  .categories button {
+    border-bottom-color: transparent;
+    position: relative;
+  }
+  .categories button[aria-pressed="true"] {
+    border-bottom-color: transparent;
+    font-weight: 650;
+  }
+  .categories button::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -3px;
+    height: 3px;
+    background: var(--brand);
+    scale: 0 1;
+    transition: scale 200ms var(--ease-out);
+  }
+  .categories button[aria-pressed="true"]::after {
+    scale: 1 1;
+  }
+
+  .opening,
+  .menu-loading {
+    animation: fade-in 150ms ease 250ms backwards;
+  }
+  .menu-loading .placeholder {
+    animation: none;
+  }
+  .opening .bowl g,
+  .menu-loading .bowl g {
+    animation: breathe 1.2s ease-in-out 3;
+  }
+  .menu-heading {
+    animation: fade-in 150ms ease;
+  }
+  .entry,
+  .entry-main .account-head,
+  .intro,
+  .reply,
+  .no-results,
+  .quote,
+  .tracking,
+  .track,
+  .decision,
+  .alert,
+  .cart-empty {
+    animation: rise 240ms var(--ease-out);
+  }
+  .dish {
+    animation: fade-in 160ms ease-out;
+    transition:
+      box-shadow 180ms ease,
+      border-color 160ms ease;
+  }
+  .dish:focus-within {
+    border-color: var(--brand);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .dish .food-art span {
+      transition: transform 360ms var(--ease-out);
+    }
+    @container menu (min-width: 36.01rem) {
+      .dish:hover {
+        box-shadow: 0 9px 20px -12px #48271647;
+        border-color: color-mix(in srgb, var(--brand), var(--line) 50%);
+      }
+    }
+    .dish:hover .food-art span {
+      transform: scale(1.035);
+    }
+  }
+  .added .lucide-check {
+    animation: added-check 650ms var(--ease-out);
+  }
+  .added .lucide-plus {
+    animation: added-plus 650ms var(--ease-out);
+  }
+  @keyframes added-check {
+    0% {
+      opacity: 0;
+      scale: 0.7;
+    }
+    23%,
+    76% {
+      opacity: 1;
+      scale: 1;
+    }
+    100% {
+      opacity: 0;
+      scale: 0.85;
+    }
+  }
+  @keyframes added-plus {
+    0%,
+    78% {
+      opacity: 0;
+      scale: 0.8;
+    }
+  }
+  .cart .total dd span,
+  .cart .amount,
+  .cart-total,
+  .count {
+    animation: value-change 170ms var(--ease-out);
+  }
+  .cart .total dd span {
+    display: inline-block;
+  }
+  @keyframes value-change {
+    from {
+      opacity: 0.55;
+      translate: 0 0.2em;
+    }
+  }
+  .limits li,
+  .chips button svg,
+  .track-head h3 span,
+  .track li[data-state="now"] .node {
+    animation: pop-in 250ms var(--ease-out);
+  }
+  .meter span {
+    transition: transform 220ms var(--ease-out);
+  }
+  .pulse {
+    animation: breathe 1.2s ease-in-out infinite;
+  }
+
+  /* Native close() always restores focus immediately. Browsers without
+     discrete transitions use the entrance only. */
+  dialog[open] {
+    animation: rise 210ms var(--ease-out);
+  }
+  dialog[open]::backdrop {
+    animation: fade-in 170ms ease;
+  }
+  @supports (transition-behavior: allow-discrete) and (overlay: auto) {
+    .cart-panel {
+      --rest: translateY(0.6rem) scale(0.98);
+      --duration: 145ms;
+      opacity: 0;
+      transform: var(--rest);
+      transition:
+        transform var(--duration) var(--ease-out),
+        opacity var(--duration) ease,
+        display var(--duration) allow-discrete,
+        overlay var(--duration) allow-discrete;
+    }
+    @media (max-width: 38rem) {
+      .cart-panel {
+        --rest: translateY(2.5rem);
+      }
+    }
+    .cart-panel[open] {
+      --duration: 245ms;
+      animation: none;
+      opacity: 1;
+      transform: none;
+    }
+    .cart-panel::backdrop {
+      animation: none;
+      opacity: 0;
+      transition:
+        opacity 145ms ease,
+        display 145ms allow-discrete,
+        overlay 145ms allow-discrete;
+    }
+    .cart-panel[open]::backdrop {
+      animation: none;
+      opacity: 1;
+      transition-duration: 200ms;
+    }
+    .cart-panel:not([open]),
+    .cart-panel:not([open])::backdrop {
+      pointer-events: none;
+    }
+    @starting-style {
+      .cart-panel[open] {
+        opacity: 0;
+        transform: var(--rest);
+      }
+      .cart-panel[open]::backdrop {
+        opacity: 0;
+      }
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @supports (interpolate-size: allow-keywords) {
+    details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition:
+        block-size 220ms var(--ease-out),
+        opacity 160ms ease,
+        content-visibility 220ms allow-discrete;
+    }
+    details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 0.65rem;
+    }
+  }
+  @keyframes mode-in {
+    from {
+      opacity: 0.2;
+      translate: var(--from) 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0.3;
+      scale: 0.9;
+    }
+    65% {
+      scale: 1.035;
+    }
+  }
+  @keyframes breathe {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}

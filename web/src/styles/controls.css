@@ -1,0 +1,195 @@
+/* ---------- Controls ---------- */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: none;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:hover:enabled {
+  background: var(--hover);
+}
+button:disabled {
+  cursor: not-allowed;
+  color: var(--disabled-ink);
+}
+.primary {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.primary:hover:enabled {
+  background: var(--brand-hover);
+}
+.primary:disabled {
+  box-shadow: none;
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
+}
+.quiet {
+  background: var(--surface);
+  border-color: var(--field);
+}
+.text {
+  min-height: 2.25rem;
+  padding: 0 0.5rem;
+  color: var(--brand-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.text:hover:enabled {
+  background: none;
+  text-decoration-thickness: 2px;
+}
+.icon {
+  width: 2.75rem;
+  padding: 0;
+  border-radius: 999px;
+}
+.block {
+  width: 100%;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.625rem 0.875rem;
+  background: var(--surface);
+  border: 1px solid var(--field);
+  border-radius: var(--r-md);
+}
+input,
+textarea {
+  font-family: "Atkinson Hyperlegible Next Variable", var(--body);
+  font-weight: 450;
+}
+:is(input, select, textarea):focus-visible {
+  outline-offset: 2px;
+}
+.field :is(input, select):focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px var(--brand-soft);
+}
+::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  margin: 0.15rem 0 0;
+  accent-color: var(--brand);
+}
+.field {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.field .label {
+  font-weight: 650;
+  font-size: 0.9375rem;
+}
+.field small,
+fieldset > small {
+  color: var(--ink-2);
+}
+.select {
+  position: relative;
+  display: block;
+}
+.select select {
+  appearance: none;
+  padding-right: 2.5rem;
+}
+.select svg {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border-left: 4px solid var(--danger);
+  border-radius: var(--r-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-weight: 600;
+}
+.alert .text {
+  color: var(--danger);
+}
+.connection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 1rem;
+  margin-block: 1rem;
+  border-radius: var(--r-lg);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.connection > svg {
+  margin-top: 0.12rem;
+}
+.connection > div {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.connection p {
+  margin-top: 0.15rem;
+  max-inline-size: 54ch;
+  font-size: 0.9375rem;
+}
+.connection button {
+  margin-left: auto;
+  align-self: center;
+}
+.cart-actions .connection {
+  margin-top: 0;
+}
+.note {
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--r-md);
+  background: var(--sunken);
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+.note.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--brand-text);
+}

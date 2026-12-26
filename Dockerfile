@@ -3,6 +3,7 @@ WORKDIR /srv
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.json ./
+COPY shared/ shared/
 COPY app/ app/
 COPY scripts/ scripts/
 COPY web/ web/
@@ -17,6 +18,7 @@ ENV PATH="/opt/provider/bin:$PATH" HOST="0.0.0.0" NODE_ENV=production
 COPY --from=build /srv/node_modules node_modules/
 COPY --from=build /srv/web/dist web/dist/
 COPY package.json ./
+COPY shared/ shared/
 COPY app/ app/
 COPY scripts/ scripts/
 COPY migrations/ migrations/

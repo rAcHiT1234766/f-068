@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "vite --config web/vite.config.ts",
     "build": "tsc --noEmit && vite build --config web/vite.config.ts",
-    "lint": "eslint app web/src web/tests tests scripts evals",
+    "lint": "eslint app shared web/src web/tests tests scripts evals",
     "test": "node --env-file-if-exists=.env.test --test --test-concurrency=1 tests/*.test.ts",
     "browser": "playwright test --config web/playwright.config.ts",
     "start": "node --env-file-if-exists=.env app/main.ts",

@@ -1,0 +1,176 @@
+@media (min-width: 57rem) and (max-height: 51rem) {
+  .workspace {
+    padding-top: 1.4rem;
+  }
+  .discover {
+    --inset: 1.55rem;
+  }
+  @container menu (min-width: 55.01rem) {
+    .intro h1 {
+      margin-bottom: 1rem;
+    }
+    .discover[data-home="true"]::before {
+      background-size: min(29%, 18.5rem) auto;
+    }
+  }
+  #results {
+    margin-top: 1.2rem;
+  }
+  .menu-heading {
+    margin-bottom: 0.875rem;
+  }
+  .dish .food-art {
+    height: clamp(8rem, 19vh, 10rem);
+  }
+  .dish-body {
+    padding-block: 0.8rem 0.3rem;
+  }
+  .dish .facts {
+    margin-top: 0.35rem;
+  }
+  .dish .allergy {
+    margin-top: 0.25rem;
+  }
+}
+@media (max-width: 47.999rem) {
+  .track {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  .track li {
+    display: flex;
+    gap: 0.6rem;
+  }
+  .track li::before {
+    height: 0.75rem;
+    top: -0.75rem;
+    left: 0.625rem;
+    width: 2px;
+  }
+}
+@media (max-width: 38rem) {
+  .quote,
+  .decision,
+  .tracking {
+    padding: 1rem;
+  }
+  .bill .leader {
+    display: none;
+  }
+  .bill li {
+    justify-content: space-between;
+  }
+  dialog .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 22rem) {
+  :root {
+    --gutter: 0.65rem;
+  }
+  .modes button {
+    padding-inline: 0.25rem;
+  }
+  .modes button svg:not(.lucide-check) {
+    display: none;
+  }
+  .search .query-field {
+    flex-basis: 100%;
+  }
+  .search button {
+    width: 100%;
+  }
+  dialog {
+    width: calc(100% - 0.625rem);
+    max-width: 100%;
+    max-height: 95dvh;
+  }
+
+  .cart,
+  dialog .account,
+  dialog .orders,
+  .quote,
+  .decision,
+  .tracking,
+  .past article {
+    padding: 0.625rem;
+  }
+  .cart .line-bottom small {
+    flex: 1 1 auto;
+  }
+  .line-top,
+  .sums div {
+    gap: 0.25rem;
+  }
+  .quantity button {
+    width: 2rem;
+  }
+  .dish-side,
+  .dish-body {
+    padding-inline: 0.65rem;
+  }
+  .why {
+    margin-inline: 0.65rem;
+  }
+  .segments {
+    flex-wrap: wrap;
+  }
+  .actions button,
+  .cart .primary,
+  .add {
+    padding: 0.4rem;
+  }
+  .actions button svg {
+    display: none;
+  }
+  .track-head {
+    gap: 0.375rem;
+  }
+  .tools {
+    margin: 0;
+  }
+  .cart .line .food-art {
+    display: none;
+  }
+  .cart .line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 38rem) {
+  .line .food-art {
+    width: 3.7rem;
+    height: 3.7rem;
+    grid-row: 1;
+  }
+  .line {
+    column-gap: 0.65rem;
+  }
+  .line .line-bottom {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 18.5rem) {
+  .line-top .amount {
+    white-space: normal;
+  }
+}
+dialog .account-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* Keep the menu in place when a dialog hides the page scrollbar. */
+@media (min-width: 48rem) {
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+.menu-grid .choices {
+  position: relative;
+}
+.track-head h3 span {
+  display: inline-block;
+}
+.categories button {
+  font-weight: 650;
+}

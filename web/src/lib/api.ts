@@ -1,7 +1,6 @@
-import type { Profile } from "../../app/validation.ts";
-import type { Result } from "../../app/tools.ts";
-export type Order = Result<"place_order">;
-export type Preview = Omit<Result<"preview_order">, "confirmation_id">;
+import type { Profile } from "../../../shared/contracts.ts";
+import { money } from "./format.ts";
+
 export const defaults: Profile = {
   city: "Bengaluru",
   diet: "veg",
@@ -12,7 +11,6 @@ export const defaults: Profile = {
   lng: null,
   personalization: true,
 };
-export const money = (n: number) => "₹" + n.toLocaleString("en-IN");
 
 const fixes: Record<string, string> = {
   RATE_LIMITED:

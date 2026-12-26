@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { intent, extract, generic, hinglish } from "../app/language.ts";
-import { clockTime, meal, named, rank, suits } from "../app/meals.ts";
+import { clockTime, named } from "../app/meals.ts";
+import { meal, rank, suits } from "../shared/meals.ts";
 import type { Item } from "../app/tools.ts";
 import { combine, effective, travel } from "../app/policy.ts";
 import { profile } from "../app/validation.ts";

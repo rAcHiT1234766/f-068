@@ -116,6 +116,8 @@ const turn = z.strictObject({
     ])
     .optional(),
 });
+export type TurnControl = NonNullable<z.input<typeof turn>["control"]>;
+
 type Relax = { limit: string; allergen?: string };
 // One temporary limit removed; every other limit is kept as it was.
 function without(r: Limits, { limit, allergen }: Relax): Limits {

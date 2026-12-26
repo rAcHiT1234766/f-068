@@ -7,7 +7,8 @@ import { input, type Item, type Cart } from "./tools.ts";
 import { combine } from "./policy.ts";
 import { generic } from "./language.ts";
 import { propose, type Proposal } from "./adjust.ts";
-import { clockTime, meal, mealClock, named, rank, suits } from "./meals.ts";
+import { clockTime, mealClock, named } from "./meals.ts";
+import { meal, rank, suits } from "../shared/meals.ts";
 import type { Invoke, Emit } from "./turns.ts";
 import type { Limits, Profile } from "./validation.ts";
 

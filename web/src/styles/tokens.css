@@ -1,0 +1,86 @@
+/* Paprika & Cream */
+:root {
+  color-scheme: light;
+  --bg: #fffaf2;
+  --surface: #fffef9;
+  --sunken: #f5ece2;
+  --hover: #f9e9da;
+  --ink: #322019;
+  --ink-2: #5f483b;
+  --ink-3: #735c4f;
+  --line: #eadfd4;
+  --line-strong: #d7c5b4;
+  --field: #907c6c;
+  --brand: #ae3d19;
+  --brand-hover: #893013;
+  --on-brand: #ffffff;
+  --brand-text: #903619;
+  --brand-soft: #fae6d7;
+  --intro-bg: #f9e7cf;
+  --intro-ink: #45271d;
+  --illustration: url(#paprika-light);
+  --veg: #177146;
+  --nonveg: #a82337;
+  --egg: #8d5600;
+  --success: #1c6949;
+  --success-soft: #e5f3e5;
+  --on-success: #fff;
+  --warn: #754008;
+  --warn-soft: #fff0cd;
+  --danger: #ab183b;
+  --danger-soft: #ffeaee;
+  --focus: #823210;
+  --chilli: #b22f3e;
+  --disabled-bg: #f2e9df;
+  --disabled-ink: #715d50;
+  --shadow: 0 3px 9px #38220a08;
+  --shadow-lg: 0 20px 64px #331d0f24;
+  --r-sm: 0.45rem;
+  --r-md: 0.5rem;
+  --r-lg: 0.75rem;
+  --r-xl: 0.875rem;
+  --body:
+    "Manrope Variable", "Atkinson Hyperlegible Next Variable", "Nirmala UI",
+    "Noto Sans Devanagari", system-ui, sans-serif;
+  --display: "Fraunces Variable", Georgia, var(--body);
+  --mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --canvas: 76rem;
+  --gutter: clamp(1rem, 4vw, 2rem);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1f1713;
+  --surface: #2d221c;
+  --sunken: #382b24;
+  --hover: #4c3225;
+  --ink: #fff4e8;
+  --ink-2: #efdbcb;
+  --ink-3: #d1b9a8;
+  --line: #4e3b31;
+  --line-strong: #715346;
+  --field: #b09886;
+  --brand: #ffa57a;
+  --brand-hover: #ffc397;
+  --on-brand: #3e1606;
+  --brand-text: #ffb793;
+  --brand-soft: #532f20;
+  --intro-bg: #402c20;
+  --intro-ink: #fff3e4;
+  --illustration: url(#paprika-dark);
+  --veg: #82d7a2;
+  --nonveg: #ff8c92;
+  --egg: #ffc45b;
+  --success: #95ddac;
+  --success-soft: #223e2f;
+  --on-success: #0a2719;
+  --warn: #ffd881;
+  --warn-soft: #43311e;
+  --danger: #ff9eae;
+  --danger-soft: #512431;
+  --focus: #fdc899;
+  --chilli: #ff909b;
+  --disabled-bg: #3d312b;
+  --disabled-ink: #c5ada0;
+  --shadow: 0 6px 18px -10px #12080375;
+  --shadow-lg: 0 20px 80px #0f07036e;
+}
