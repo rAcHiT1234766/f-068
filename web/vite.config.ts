@@ -8,20 +8,24 @@ export default defineConfig({
     {
       name: "precompress-text",
       enforce: "post",
-      generateBundle(_, bundle) {
-        for (const [fileName, asset] of Object.entries(bundle)) {
-          if (!/\.(css|js)$/.test(fileName)) continue;
-          this.emitFile({
-            type: "asset",
-            fileName: fileName + ".gz",
-            source: gzipSync(
-              asset.type === "chunk" ? asset.code : asset.source,
-              {
-                level: 9,
-              },
-            ),
-          });
-        }
+      // Compress after Vite replaces dynamic import preload markers.
+      generateBundle: {
+        order: "post",
+        handler(_, bundle) {
+          for (const [fileName, asset] of Object.entries(bundle)) {
+            if (!/\.(css|js)$/.test(fileName)) continue;
+            this.emitFile({
+              type: "asset",
+              fileName: fileName + ".gz",
+              source: gzipSync(
+                asset.type === "chunk" ? asset.code : asset.source,
+                {
+                  level: 9,
+                },
+              ),
+            });
+          }
+        },
       },
     },
   ],
@@ -29,6 +33,7 @@ export default defineConfig({
     host: "127.0.0.1",
     proxy: {
       "/api": "http://127.0.0.1:8000",
+      "/mcp": "http://127.0.0.1:8000",
       "/ready": "http://127.0.0.1:8000",
     },
   },

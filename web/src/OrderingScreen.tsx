@@ -346,7 +346,11 @@ export function OrderingScreen({
           <Transcript messages={messages} voice={voice} />
           <footer className="safety">
             Images are illustrative. Menu information can’t rule out
-            cross-contact. Simulated orders only. Nothing is charged.
+            cross-contact. Simulated orders only. Nothing is charged.{" "}
+            <a className="mcp-link" href="/?mcp" target="_blank" rel="noopener">
+              MCP playground
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
           </footer>
         </div>
       </main>

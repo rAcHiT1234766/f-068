@@ -1,0 +1,250 @@
+.mcp {
+  max-width: 67rem;
+  margin: auto;
+  padding: 0 var(--gutter) 4rem;
+  overflow-wrap: anywhere;
+}
+.mcp header,
+.mcp header a,
+.mcp-caption,
+.mcp-run,
+.mcp summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.mcp header,
+.mcp-caption {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.mcp header {
+  padding-block: 1.1rem;
+  border-bottom: 1px solid var(--line-strong);
+}
+.mcp .logo {
+  font-size: 1.75rem;
+}
+.mcp .logo svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.mcp header a,
+.mcp summary {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--brand-text);
+  text-underline-offset: 0.25em;
+  min-height: 2.75rem;
+}
+.mcp h1 {
+  margin: clamp(1.5rem, 4vw, 2.5rem) 0 0.55rem;
+  font: 580 clamp(2rem, 5.5vw, 3.6rem)/1.05 var(--display);
+  letter-spacing: -0.045em;
+}
+.mcp > p,
+.mcp-editor > p:not(.alert),
+.mcp-run small {
+  color: var(--ink-2);
+  max-width: 70ch;
+}
+.mcp-access {
+  margin: 1.5rem 0 2rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 1.3rem 1.5rem 0.4rem;
+  gap: 1.15rem 1.5rem;
+  background: var(--intro-bg);
+  color: var(--intro-ink);
+  border-radius: var(--r-xl);
+  --focus: var(--intro-accent);
+}
+.mcp-access > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.35rem;
+  font-size: 0.92rem;
+}
+.mcp-access > div + div {
+  padding-left: 1.5rem;
+  border-left: 1px solid #ffffff40;
+}
+.mcp-access h2 {
+  color: var(--intro-accent);
+  font-size: 1rem;
+}
+.mcp-access > div > code {
+  user-select: all;
+}
+.mcp-access button {
+  margin-top: 0.55rem;
+  font-size: 0.9rem;
+}
+.mcp-access .primary {
+  background: var(--intro-accent);
+  color: #103f32;
+}
+.mcp-access .primary:hover:enabled {
+  background: #e8ffb6;
+}
+.mcp-access .quiet {
+  background: transparent;
+  border-color: #ffffff90;
+}
+.mcp-access .quiet:hover:enabled {
+  background: #ffffff17;
+}
+.mcp-access input {
+  color: var(--ink);
+}
+.mcp-access details,
+.mcp-access .alert {
+  grid-column: 1/-1;
+}
+.mcp-access details {
+  border-top: 1px solid #ffffff40;
+}
+.mcp summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.mcp summary::-webkit-details-marker {
+  display: none;
+}
+.mcp summary:hover {
+  text-decoration: underline;
+}
+.mcp-access summary {
+  color: var(--intro-ink);
+}
+.mcp-access details[open] svg {
+  rotate: 180deg;
+}
+.mcp-access ol {
+  padding-left: 1.35rem;
+}
+.mcp-access li,
+.mcp-access details p {
+  font-size: 0.92rem;
+  margin-bottom: 0.55rem;
+}
+.mcp-access details p {
+  color: var(--intro-muted);
+}
+.mcp-tools {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 2rem;
+}
+.mcp-list h2,
+.mcp-editor h2 {
+  font-size: 1.2rem;
+  margin-bottom: 0.65rem;
+}
+.mcp-list h2 span {
+  font-weight: 500;
+  color: var(--ink-3);
+  font-size: 1rem;
+}
+.mcp-list button {
+  justify-content: space-between;
+  width: 100%;
+  padding-inline: 0.75rem;
+  font-size: 0.91rem;
+  font-weight: 500;
+}
+.mcp-list button[aria-pressed="true"] {
+  border-color: var(--selected-line);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-weight: 700;
+}
+.mcp-editor {
+  min-width: 0;
+}
+.mcp-chooser {
+  display: none;
+}
+.mcp-caption {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.mcp-caption h3 {
+  font-size: inherit;
+}
+.mcp-caption span {
+  color: var(--success);
+}
+.mcp-editor textarea,
+.mcp pre,
+.mcp-chooser select {
+  font: 0.94rem/1.55 var(--mono);
+}
+.mcp-editor textarea {
+  resize: vertical;
+  display: block;
+}
+.mcp-run {
+  margin-block: 0.9rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.mcp-cancel {
+  color: var(--danger);
+  border-color: currentColor;
+}
+.mcp .alert {
+  display: block;
+  white-space: pre-wrap;
+}
+.mcp-schema[open] {
+  width: 100%;
+}
+.mcp-schema summary {
+  text-decoration: underline;
+}
+.mcp pre {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 24rem;
+  padding: 1rem;
+  background: var(--sunken);
+  border-radius: var(--r-md);
+  margin: 0.5rem 0 0;
+}
+@media (max-width: 47.99rem) {
+  .mcp-access,
+  .mcp-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mcp-access {
+    padding: 1.1rem 1.1rem 0.3rem;
+    gap: 1rem;
+    margin-block: 1rem 1.4rem;
+  }
+  .mcp-access > div + div {
+    padding: 1rem 0 0;
+    border-left: 0;
+    border-top: 1px solid #ffffff40;
+  }
+  .mcp-list,
+  .mcp-editor h2 {
+    display: none;
+  }
+  .mcp-chooser {
+    display: grid;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+  .mcp :is(select, textarea) {
+    font-size: 1rem;
+  }
+  .mcp header {
+    padding-block: 0.65rem;
+  }
+  .mcp .logo {
+    font-size: 1.4rem;
+  }
+}

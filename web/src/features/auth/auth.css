@@ -130,6 +130,16 @@
 .entry-main:has(.signup) .demo-note {
   margin-top: 0.75rem;
 }
+.mcp-link {
+  color: var(--brand-text);
+  font-weight: 700;
+  text-underline-offset: 0.2em;
+  padding-block: 0.35rem;
+  margin-block: -0.35rem;
+}
+.demo-note .mcp-link {
+  margin-left: auto;
+}
 .entry-main .account {
   width: 100%;
   gap: var(--form-gap);

@@ -60,7 +60,10 @@ export function App() {
         <Account saved={update} />
         <p className="demo-note">
           <Info size={15} aria-hidden />
-          Simulated orders only. No payments or deliveries.
+          <span>Simulated orders only.</span>
+          <a className="mcp-link" href="/?mcp">
+            MCP playground
+          </a>
         </p>
       </main>
     </div>
