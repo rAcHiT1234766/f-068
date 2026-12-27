@@ -16,7 +16,7 @@
   --on-brand: #ffffff;
   --brand-text: #903619;
   --brand-soft: #fae6d7;
-  --intro-bg: #f9e7cf;
+  --intro-bg: #fae6d2;
   --intro-ink: #45271d;
   --illustration: url(#paprika-light);
   --veg: #177146;
@@ -38,7 +38,7 @@
   --r-sm: 0.45rem;
   --r-md: 0.5rem;
   --r-lg: 0.75rem;
-  --r-xl: 0.875rem;
+  --r-xl: 1rem;
   --body:
     "Manrope Variable", "Atkinson Hyperlegible Next Variable", "Nirmala UI",
     "Noto Sans Devanagari", system-ui, sans-serif;
@@ -83,4 +83,7 @@
   --disabled-ink: #c5ada0;
   --shadow: 0 6px 18px -10px #12080375;
   --shadow-lg: 0 20px 80px #0f07036e;
+}
+:root {
+  --selected-line: color-mix(in srgb, var(--brand) 44%, var(--brand-soft));
 }

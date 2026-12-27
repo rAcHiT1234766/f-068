@@ -68,6 +68,7 @@ export function Discover({
   const { dictation } = voice;
   return (
     <div className="discover" data-home={view === "home"}>
+      {view === "home" && <div className="meal-print" aria-hidden />}
       <div className="intro">
         <h1 id="genie-title" tabIndex={-1}>
           What are you craving?

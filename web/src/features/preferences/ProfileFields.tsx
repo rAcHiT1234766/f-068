@@ -129,7 +129,10 @@ export function ProfileFields({
         )}
         {editing && (
           <details className="coords">
-            <summary>Delivery coordinates (optional)</summary>
+            <summary>
+              Delivery coordinates (optional){" "}
+              <ChevronDown size={16} aria-hidden />
+            </summary>
             <div className="pair">
               {(["lat", "lng"] as const).map((k) => (
                 <div className="field" key={k}>

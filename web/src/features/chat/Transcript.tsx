@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import type { Message } from "../../../../shared/contracts.ts";
 import { money } from "../../lib/format.ts";
 import { Steps } from "./Steps.tsx";
@@ -21,7 +22,9 @@ export function Transcript({
           stopSpeaking();
       }}
     >
-      <summary>Conversation history</summary>
+      <summary>
+        Conversation history <ChevronDown size={16} aria-hidden />
+      </summary>
       {messages.map((m, k) => (
         <div className={"msg " + m.role} key={k}>
           <div className="reply-controls">

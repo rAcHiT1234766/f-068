@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import type { Trace } from "../../../../shared/contracts.ts";
 
 const progress: Record<string, string> = {
@@ -23,7 +23,9 @@ export function Steps({ trace }: { trace: Trace[] }) {
         </p>
       )}
       <details className="activity">
-        <summary>What Genie checked</summary>
+        <summary>
+          What Genie checked <ChevronDown size={16} aria-hidden />
+        </summary>
         <ol className="steps" aria-label="What Genie checked">
           {trace.map((t, k) => (
             <li key={k} className={t.ms === undefined ? "running" : undefined}>

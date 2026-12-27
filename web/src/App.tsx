@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Info } from "lucide-react";
 import type { Profile } from "../../shared/contracts.ts";
 import { request } from "./lib/api.ts";
 import { Bowl, Logo } from "./components/ui/Brand.tsx";
@@ -49,16 +50,18 @@ export function App() {
     <div className="entry">
       <header className="entry-brand">
         <Logo />
+        <div className="meal-print" aria-hidden />
         <div className="entry-intro">
           <p>What are you craving?</p>
           <span>Find your next meal with Genie.</span>
         </div>
-        <p className="demo-note">
-          Simulated orders only. No payments or deliveries.
-        </p>
       </header>
       <main className="entry-main">
         <Account saved={update} />
+        <p className="demo-note">
+          <Info size={15} aria-hidden />
+          Simulated orders only. No payments or deliveries.
+        </p>
       </main>
     </div>
   );

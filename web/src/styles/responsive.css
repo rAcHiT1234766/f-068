@@ -9,8 +9,8 @@
     .intro h1 {
       margin-bottom: 1rem;
     }
-    .discover[data-home="true"]::before {
-      background-size: min(29%, 18.5rem) auto;
+    .discover .meal-print {
+      width: min(29%, 18rem);
     }
   }
   #results {

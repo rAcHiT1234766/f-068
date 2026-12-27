@@ -79,6 +79,7 @@ export function CartDialog({
           <p className="note">Loading your cart…</p>
         ) : !cart.items.length ? (
           <div className="cart-empty">
+            <div className="meal-print" aria-hidden />
             <h3>Your cart is empty</h3>
             <p>Choose a dish from the menu or ask Genie for ideas.</p>
             <Action

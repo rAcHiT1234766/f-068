@@ -31,9 +31,7 @@ export function Quote({
       <div className="summary">
         <header>
           <div className="review-head">
-            <p className="eyebrow">
-              {second ? "Final confirmation" : "Review your order"}
-            </p>
+            <p>{second ? "Final confirmation" : "Review your order"}</p>
             <div className="reply-controls">
               {listen}
               <Action className="text" disabled={loading} onClick={edit}>

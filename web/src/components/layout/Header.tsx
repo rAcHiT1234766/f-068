@@ -107,24 +107,22 @@ export function Header({
               disabled={loading}
               onClick={home}
             >
-              {view === "home" ? (
-                <Check size={20} strokeWidth={2.7} aria-hidden />
-              ) : (
-                <Compass size={20} aria-hidden />
-              )}
+              <Compass size={20} aria-hidden />
               Discover
+              {view === "home" && (
+                <Check size={16} strokeWidth={2.7} aria-hidden />
+              )}
             </Action>
             <Action
               aria-current={view === "menu" ? "page" : undefined}
               disabled={loading}
               onClick={() => showMenu("", blank, "#genie-title")}
             >
-              {view === "menu" ? (
-                <Check size={20} strokeWidth={2.7} aria-hidden />
-              ) : (
-                <BookOpen size={20} aria-hidden />
-              )}
+              <BookOpen size={20} aria-hidden />
               Full menu
+              {view === "menu" && (
+                <Check size={16} strokeWidth={2.7} aria-hidden />
+              )}
             </Action>
             <button aria-label="Your orders" onClick={pastOrders}>
               <ReceiptText size={20} aria-hidden />

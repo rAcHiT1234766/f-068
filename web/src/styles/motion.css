@@ -11,7 +11,8 @@
     grid-area: 1/1;
     align-self: stretch;
     z-index: -1;
-    border-radius: var(--r-md);
+    border: 1px solid var(--selected-line);
+    border-radius: 0.65rem;
     background: var(--brand-soft);
     pointer-events: none;
   }
@@ -26,6 +27,7 @@
   }
   .modes button[aria-pressed="true"] {
     background: transparent;
+    border-color: transparent;
     box-shadow: none;
   }
 }
@@ -57,7 +59,10 @@
     transition: none;
   }
   .modes::before {
-    transition: translate 240ms var(--ease-out);
+    transition: translate 200ms var(--ease-out);
+  }
+  summary svg {
+    transition: rotate 180ms var(--ease-out);
   }
   .finder:focus-within {
     box-shadow:
@@ -109,7 +114,6 @@
   .menu-heading {
     animation: fade-in 150ms ease;
   }
-  .entry,
   .entry-main .account-head,
   .intro,
   .reply,
@@ -132,13 +136,18 @@
     border-color: var(--brand);
   }
   @media (hover: hover) and (pointer: fine) {
+    .primary .lucide-arrow-right {
+      transition: translate 160ms var(--ease-out);
+    }
+    .primary:enabled:hover .lucide-arrow-right {
+      translate: 0.2rem 0;
+    }
     .dish .food-art span {
       transition: transform 360ms var(--ease-out);
     }
     @container menu (min-width: 36.01rem) {
       .dish:hover {
-        box-shadow: 0 9px 20px -12px #48271647;
-        border-color: color-mix(in srgb, var(--brand), var(--line) 50%);
+        border-color: var(--line-strong);
       }
     }
     .dish:hover .food-art span {

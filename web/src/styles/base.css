@@ -7,6 +7,12 @@
 html {
   font-size: 100%; /* respects the reader's browser text size */
   -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--field) var(--bg);
+  caret-color: var(--brand);
+}
+::selection {
+  background: var(--brand);
+  color: var(--on-brand);
 }
 body {
   margin: 0;

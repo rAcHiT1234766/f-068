@@ -34,6 +34,7 @@ export function Past({
   if (!orders.length)
     return (
       <div className="cart-empty">
+        <div className="meal-print" aria-hidden />
         <h3>No orders yet</h3>
         <p>Orders you place will appear here, ready to repeat.</p>
       </div>

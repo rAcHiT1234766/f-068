@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Clock3, Check, Flame, Plus, Star } from "lucide-react";
+import { Clock3, Check, ChevronDown, Flame, Plus, Star } from "lucide-react";
 import type { Profile, Item } from "../../../../shared/contracts.ts";
 import { money } from "../../lib/format.ts";
 import { Action } from "../../components/ui/Action.tsx";
@@ -116,7 +116,9 @@ export function Choice({
         </Action>
       </div>
       <details className="why">
-        <summary>Why this fits</summary>
+        <summary>
+          Why this fits <ChevronDown size={16} aria-hidden />
+        </summary>
         <ul>
           {reason && <li>{reason}</li>}
           <li>

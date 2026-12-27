@@ -10,23 +10,18 @@
   isolation: isolate;
   padding-right: 34%;
 }
-/* Only the decorative layer takes the ink colour. */
-.discover[data-home="true"]::before {
-  content: "";
+.discover .meal-print {
   position: absolute;
-  inset: 0;
+  width: min(30%, 22rem);
+  top: 50%;
+  right: 17%;
+  translate: 50% -50%;
   z-index: -1;
-  pointer-events: none;
-  filter: var(--illustration);
-  background-image: url("../../assets/illustrations/kadai-small.webp");
-  background-repeat: no-repeat;
-  background-size: min(30%, 22rem) auto;
-  background-position: right 3.5% center;
 }
 .intro h1 {
   color: var(--intro-ink);
   font: 570 clamp(2.05rem, 4.25cqi, 3.35rem)/1.12 var(--display);
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
   margin: 0 0 1.35rem;
 }
 .discover[data-home="false"] {
@@ -41,11 +36,15 @@
 }
 .finder {
   background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: 0.95rem;
+  border: 1px solid transparent;
+  border-radius: 1rem;
   padding: 0.4rem;
   gap: 0.5rem;
-  box-shadow: 0 2px 5px #36200908;
+  box-shadow: 0 4px 14px -5px #45271d24;
+}
+.discover[data-home="false"] .finder:not(:focus-within) {
+  border-color: var(--line-strong);
+  box-shadow: none;
 }
 .finder:focus-within {
   border-color: var(--focus);
@@ -56,12 +55,13 @@
   border-right: 1px solid var(--line);
 }
 .modes button {
+  border-radius: 0.65rem;
   padding-inline: 0.65rem;
   font-size: 0.88rem;
   gap: 0.4rem;
 }
 .modes button[aria-pressed="true"] {
-  border-color: var(--brand);
+  border-color: var(--selected-line);
   background: var(--brand-soft);
   color: var(--brand-text);
   font-weight: 800;
@@ -86,6 +86,7 @@
   font-weight: 700;
   padding-inline: 0.45rem;
   color: var(--ink-2);
+  letter-spacing: 0.01em;
 }
 .composer textarea,
 .search input {
@@ -127,6 +128,20 @@
   margin-top: 0.6rem;
   color: var(--ink-2);
 }
+.offline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.offline button {
+  flex-shrink: 0;
+}
+@container menu (max-width: 18.5rem) {
+  .offline {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+}
 .menu-tools {
   justify-content: space-between;
   margin-top: 0.6rem;
@@ -145,7 +160,7 @@
   text-align: left;
 }
 .preset svg {
-  color: var(--ink-2);
+  color: var(--brand-text);
 }
 .preset small {
   display: block;

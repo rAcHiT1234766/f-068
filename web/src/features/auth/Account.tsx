@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useId } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import type { Profile } from "../../../../shared/contracts.ts";
 import { defaults, request } from "../../lib/api.ts";
 import { Action } from "../../components/ui/Action.tsx";
@@ -123,21 +123,25 @@ export function Account({
               <label htmlFor={errors.inputId("email")} className="label">
                 Email
               </label>
-              <input
-                ref={email}
-                autoComplete="username"
-                type="email"
-                {...errors.field("email")}
-                maxLength={254}
-                required
-              />
+              <div className="credential">
+                {!create && <Mail size={18} aria-hidden />}
+                <input
+                  ref={email}
+                  autoComplete="username"
+                  type="email"
+                  {...errors.field("email")}
+                  maxLength={254}
+                  required
+                />
+              </div>
               {errors.message("email")}
             </div>
             <div className="field">
               <label className="label" htmlFor={passwordId}>
                 Password
               </label>
-              <div className="password-field">
+              <div className="credential password-field">
+                {!create && <LockKeyhole size={18} aria-hidden />}
                 <input
                   key={create ? "new" : "current"}
                   type={visible ? "text" : "password"}
@@ -209,6 +213,7 @@ export function Account({
               : create
                 ? "Create account"
                 : "Sign in"}
+          {!current && !busy && <ArrowRight size={19} aria-hidden />}
         </Action>
         {!current && !create && switchAccount}
       </div>

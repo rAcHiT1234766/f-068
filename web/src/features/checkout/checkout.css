@@ -4,16 +4,15 @@
 .tracking {
   max-width: 36rem;
   margin-block: 1rem;
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
 }
 .quote {
   display: grid;
   max-width: none;
   gap: 1.25rem;
   padding: 1.25rem;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   background: var(--surface);
-  box-shadow: var(--shadow);
 }
 .summary,
 .approval {
@@ -29,6 +28,11 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.25rem;
+}
+.review-head p {
+  font-size: 1rem;
+  font-weight: 750;
+  color: var(--brand-text);
 }
 .reply-controls {
   display: flex;
@@ -149,9 +153,10 @@
   min-width: 0;
 }
 .ask {
-  font-family: var(--display);
+  letter-spacing: -0.03em;
   font-size: 1.25rem;
-  font-weight: 600;
+  font-weight: 780;
+  text-wrap: balance;
 }
 .actions {
   display: flex;
@@ -160,6 +165,7 @@
 }
 .actions button {
   flex: 1 1 auto;
+  border-radius: var(--r-lg);
 }
 .actions .primary {
   flex-grow: 2;

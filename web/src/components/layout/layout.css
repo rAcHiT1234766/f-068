@@ -43,10 +43,13 @@
 }
 .bar nav button[aria-current],
 .bar nav button[aria-current]:hover:enabled {
-  border-color: var(--brand);
+  border-color: var(--selected-line);
   color: var(--brand-text);
   background: var(--brand-soft);
   font-weight: 800;
+}
+.bar nav button[aria-current] .lucide-check {
+  margin-left: auto;
 }
 .bar nav button:disabled {
   color: var(--disabled-ink);
@@ -82,12 +85,11 @@
   border-top: 1px solid var(--line);
 }
 .rules h2 {
-  font-size: 0.76rem;
-  letter-spacing: 0.075em;
-  text-transform: uppercase;
+  font-size: 0.9375rem;
+  letter-spacing: -0.015em;
   font-weight: 750;
-  color: var(--ink-3);
-  margin-bottom: 1.1rem;
+  color: var(--ink);
+  margin-bottom: 0.875rem;
 }
 .rules ul {
   display: grid;
@@ -115,9 +117,9 @@
 }
 .bar .logout {
   margin-top: auto;
-  border-color: var(--line);
+  border-color: transparent;
   background: transparent;
-  color: var(--ink);
+  color: var(--ink-2);
 }
 .bar .logout:hover:enabled {
   background: var(--hover);
@@ -137,7 +139,7 @@
   text-align: left;
 }
 .cart-balance {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
   font-size: 0.8rem;
   font-weight: 550;
 }
