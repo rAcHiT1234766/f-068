@@ -68,6 +68,8 @@
   border-radius: 0.65rem;
 }
 .entry {
+  /* Let spacing contract first. Larger text and errors can still extend the page. */
+  --form-gap: clamp(0.5rem, 6dvh - 1.25rem, 1.625rem);
   min-height: 100vh;
   min-height: 100dvh;
   padding: 1rem var(--gutter);
@@ -78,9 +80,6 @@
   gap: clamp(1.5rem, 4vh, 2.5rem);
 }
 .entry-brand {
-  --paper: #fff2d9;
-  --ink-red: #aa3818;
-  --illustration: url(#paprika-light);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -88,15 +87,15 @@
   gap: 1rem;
   padding: 1rem 0.75rem 1rem 1.25rem;
   border-radius: 1.25rem;
-  background: var(--ink-red);
-  color: var(--paper);
+  background: var(--intro-bg);
+  color: var(--intro-ink);
   text-align: center;
 }
 .entry-brand .logo {
-  --bg: var(--ink-red);
+  --bg: var(--intro-bg);
+  color: var(--intro-accent);
   font-size: clamp(1.65rem, 8vw, 2.35rem);
 }
-.entry-brand .logo,
 .entry-brand .bowl {
   color: inherit;
 }
@@ -105,12 +104,10 @@
   height: 1em;
 }
 .entry-brand .meal-print {
-  width: 52%;
+  width: min(52%, 26dvh);
 }
 .entry-brand .meal-print::before {
   width: 72%;
-  background: #d95e29;
-  outline-color: #f58a51;
 }
 .entry-intro {
   display: none;
@@ -123,30 +120,34 @@
   gap: 0.45rem;
   align-items: center;
   justify-content: center;
-  margin-top: 1.5rem;
-  padding-top: 1.125rem;
+  margin-top: min(1.5rem, var(--form-gap));
+  padding-top: min(1.125rem, var(--form-gap));
   border-top: 1px solid var(--line);
   font-size: 0.8125rem;
   color: var(--ink-3);
   text-wrap: balance;
 }
+.entry-main:has(.signup) .demo-note {
+  margin-top: 0.75rem;
+}
 .entry-main .account {
   width: 100%;
-  gap: 1.625rem;
+  gap: var(--form-gap);
 }
 .entry-main .account:not(.signup) .account-creds {
-  gap: 1.25rem;
+  gap: min(1.25rem, var(--form-gap));
 }
 .entry-main .account:not(.signup) input {
-  min-height: 3.25rem;
+  min-height: clamp(2.75rem, 8dvh, 3.25rem);
+  padding-block: 0.5rem;
   padding-left: 2.875rem;
   border-radius: var(--r-lg);
 }
 .entry-main .account-actions {
-  gap: 0.875rem;
+  gap: clamp(0.25rem, 3dvh - 0.5rem, 0.875rem);
 }
 .entry-main .account-actions .primary {
-  min-height: 3.25rem;
+  min-height: clamp(2.75rem, 8dvh, 3.25rem);
   border-radius: var(--r-lg);
   gap: 0.625rem;
 }
@@ -181,7 +182,7 @@
   color: var(--brand);
   background: none;
 }
-@media (max-width: 19.99rem) {
+@media (max-width: 19.99rem), (max-width: 57.99rem) and (max-height: 35rem) {
   .entry .entry-brand {
     justify-content: center;
     padding: 0.75rem;
@@ -208,7 +209,7 @@
 }
 @media (min-width: 58rem) {
   .entry {
-    padding: clamp(0.875rem, 1.4vw, 1.5rem);
+    padding: clamp(0.875rem, min(1.4vw, 2.5dvh), 1.5rem);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     justify-items: center;
@@ -219,15 +220,16 @@
     align-self: stretch;
     flex-direction: column;
     justify-content: center;
-    gap: clamp(2rem, 5.5vh, 4.5rem);
-    padding: clamp(2rem, 4vw, 5rem);
+    /* Wide laptop windows can have very little height below the browser bar. */
+    gap: min(5.5dvh, 4.5rem);
+    padding: min(4dvh, 4rem) clamp(2rem, 4vw, 5rem);
     border-radius: 1.75rem;
   }
   .entry-brand .logo {
     font-size: 2.75rem;
   }
   .entry-brand .meal-print {
-    width: min(100%, 56vh, 33rem);
+    width: min(100%, 56dvh, 33rem);
   }
   .entry-brand .meal-print::before {
     outline-offset: 0.625rem;
@@ -237,14 +239,13 @@
     font-size: 1.0625rem;
   }
   .entry-intro p {
-    font: 580 clamp(2.5rem, 4.25vw, 4rem)/1.02 var(--display);
+    font: 580 clamp(2rem, min(4.25vw, 7dvh), 4rem)/1.02 var(--display);
     max-width: 13ch;
     margin: 0 auto 1rem;
     letter-spacing: -0.04em;
     text-wrap: balance;
   }
   .entry-main {
-    padding-block: 1.5rem;
     max-width: calc(100% - 4rem);
   }
 }
@@ -314,4 +315,64 @@
 .entry-main .switch {
   min-height: 2.25rem;
   font-size: 0.9375rem;
+}
+
+@media (max-width: 57.99rem) and (max-height: 41rem) {
+  .entry {
+    padding-block: 0.75rem;
+    gap: 1rem;
+  }
+  .entry-brand {
+    padding-block: 0.625rem;
+  }
+}
+@media (max-height: 32rem) {
+  .entry-main .account:not(.signup) .field {
+    gap: 0.25rem;
+  }
+  .entry-main .account-head h1 {
+    font-size: 1.5rem;
+  }
+}
+/* In landscape the illustration fits beside the sign-in fields. */
+@media (min-width: 32rem) and (max-height: 32rem) {
+  .entry:not(:has(.signup)) {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 0;
+    padding: 0.5rem;
+    justify-items: center;
+  }
+  .entry:not(:has(.signup)) .entry-brand {
+    width: 100%;
+    align-self: stretch;
+    flex-direction: column;
+    justify-content: center;
+    padding: 1rem;
+    gap: 1rem;
+  }
+  .entry-brand .logo {
+    font-size: 2rem;
+  }
+  .entry-brand .meal-print {
+    display: grid;
+    width: min(100%, 56dvh);
+  }
+  .entry-intro {
+    display: none;
+  }
+  .entry-main:not(:has(.signup)) {
+    max-width: calc(100% - 2rem);
+  }
+}
+@media (min-width: 32rem) and (max-height: 22rem) {
+  .entry-main .account:not(.signup) .account-actions {
+    grid-template-columns: 2fr 3fr;
+  }
+  .entry-main .account-actions .primary {
+    padding-inline: 0.5rem;
+  }
+  .entry-main .account-actions .alert {
+    grid-column: 1/-1;
+  }
 }

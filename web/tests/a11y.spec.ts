@@ -78,6 +78,36 @@ function fits(page: Page) {
   );
 }
 
+test("sign-in fits short screens without scrolling", async ({ page }) => {
+  const sizes =
+    page.viewportSize()!.width < 768
+      ? [
+          [320, 568],
+          [390, 640],
+          [568, 320],
+          [844, 390],
+        ]
+      : [
+          [1024, 600],
+          [1366, 650],
+          [1536, 730],
+          [1920, 760],
+        ];
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    const overflow = await page.evaluate(() => ({
+      x: document.documentElement.scrollWidth - innerWidth,
+      y: document.documentElement.scrollHeight - innerHeight,
+    }));
+    expect(overflow, `${width}×${height}`).toEqual({ x: 0, y: 0 });
+    await expect(page.locator(".entry-main")).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("every screen passes axe and reflows without sideways scrolling", async ({
   page,
 }) => {

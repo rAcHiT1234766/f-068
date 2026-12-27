@@ -143,7 +143,7 @@ dialog .account-actions {
 }
 /* Keep the menu in place when a dialog hides the page scrollbar. */
 @media (min-width: 48rem) {
-  html {
+  html:has(.signed-in) {
     scrollbar-gutter: stable;
   }
 }

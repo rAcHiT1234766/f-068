@@ -26,8 +26,8 @@
   width: 65%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--brand) 12%, var(--intro-bg));
-  outline: 1px solid color-mix(in srgb, var(--brand) 32%, var(--intro-bg));
+  background: #275640;
+  outline: 1px solid #538068;
   outline-offset: 0.3rem;
 }
 .meal-print::after {
@@ -35,7 +35,7 @@
   height: 100%;
   background: url("../assets/illustrations/kadai-small.webp") center / contain
     no-repeat;
-  filter: var(--illustration);
+  filter: url(#curry-leaf);
 }
 /* ---------- Food marks ---------- */
 .diet {

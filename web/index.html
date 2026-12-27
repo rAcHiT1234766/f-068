@@ -9,12 +9,12 @@
     <meta name="color-scheme" content="light dark" />
     <meta
       name="theme-color"
-      content="#fffaf2"
+      content="#f7f9f5"
       media="(prefers-color-scheme: light)"
     />
     <meta
       name="theme-color"
-      content="#1f1713"
+      content="#101b17"
       media="(prefers-color-scheme: dark)"
     />
     <meta
@@ -36,15 +36,15 @@
     </script>
     <style>
       html {
-        background: #fffaf2;
+        background: #f7f9f5;
       }
       html[data-theme="dark"] {
-        background: #1f1713;
+        background: #101b17;
       }
     </style>
   </head>
   <body>
-    <!-- Reuse the same shaded ink illustration on cream and dark backgrounds. -->
+    <!-- Map the meal illustration from lime ink to deep green in both themes. -->
     <svg
       width="0"
       height="0"
@@ -53,31 +53,20 @@
       focusable="false"
     >
       <defs>
-        <filter id="paprika-light" color-interpolation-filters="sRGB">
+        <filter id="curry-leaf" color-interpolation-filters="sRGB">
           <feColorMatrix type="saturate" values="0" />
           <feComponentTransfer>
             <feFuncR
               type="table"
-              tableValues="0.37553 0.52157 0.6938 0.8469 1"
+              tableValues="0.8549 0.76031 0.53173 0.28737 0.06667"
             />
-            <feFuncG type="table" tableValues="0.144 0.2 0.488 0.744 1" />
-            <feFuncB
-              type="table"
-              tableValues="0.05647 0.07843 0.4102 0.7051 1"
-            />
-          </feComponentTransfer>
-        </filter>
-        <filter id="paprika-dark" color-interpolation-filters="sRGB">
-          <feColorMatrix type="saturate" values="0" />
-          <feComponentTransfer>
-            <feFuncR type="table" tableValues="1 0.88 0.64 0.39 0.2" />
             <feFuncG
               type="table"
-              tableValues="0.65882 0.57976 0.42165 0.25694 0.13176"
+              tableValues="0.97647 0.888 0.6742 0.44565 0.23922"
             />
             <feFuncB
               type="table"
-              tableValues="0.4549 0.40031 0.29114 0.17741 0.09098"
+              tableValues="0.58039 0.53192 0.41478 0.28957 0.17647"
             />
           </feComponentTransfer>
         </filter>

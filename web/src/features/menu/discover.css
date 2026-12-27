@@ -6,9 +6,22 @@
   border-radius: 1.4rem;
 }
 .discover[data-home="true"] {
+  --finder-focus: var(--intro-accent);
   position: relative;
   isolation: isolate;
   padding-right: 34%;
+}
+/* Only controls directly on the green panel use light ink. The search
+   field and the compact results header keep the regular surface colours. */
+.discover[data-home="true"]
+  :is(.intro, .modes, .listening, .offline, .menu-tools) {
+  --ink: var(--intro-ink);
+  --ink-2: var(--intro-muted);
+  --ink-3: #b3cabc;
+  --brand-text: var(--intro-accent);
+  --focus: var(--intro-accent);
+  --hover: #2c5742;
+  color: var(--intro-ink);
 }
 .discover .meal-print {
   position: absolute;
@@ -19,7 +32,6 @@
   z-index: -1;
 }
 .intro h1 {
-  color: var(--intro-ink);
   font: 570 clamp(2.05rem, 4.25cqi, 3.35rem)/1.12 var(--display);
   letter-spacing: -0.04em;
   margin: 0 0 0.75rem;
@@ -81,7 +93,7 @@
 }
 /* Show one ring around the field, then focus each action individually. */
 .finder :is(.composer, .search):has(:is(input, textarea):focus-visible) {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--finder-focus, var(--focus));
   outline-offset: 1px;
 }
 @supports selector(:has(*)) {

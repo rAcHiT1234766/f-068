@@ -4,7 +4,6 @@
 export type Theme = "system" | "light" | "dark";
 const key = "twiggy-theme";
 const system = matchMedia("(prefers-color-scheme: dark)");
-const bar = { light: "#fffaf2", dark: "#1f1713" } as const;
 
 export function savedTheme(): Theme {
   try {
@@ -17,8 +16,11 @@ export function savedTheme(): Theme {
 function apply(t: Theme) {
   const shown = t === "system" ? (system.matches ? "dark" : "light") : t;
   document.documentElement.dataset.theme = shown;
+  const background = getComputedStyle(document.documentElement)
+    .getPropertyValue("--bg")
+    .trim();
   for (const meta of document.querySelectorAll('meta[name="theme-color"]'))
-    meta.setAttribute("content", bar[shown]);
+    meta.setAttribute("content", background);
 }
 export function chooseTheme(t: Theme) {
   try {

@@ -1,24 +1,25 @@
-/* Paprika & Cream */
+/* Curry Leaf & Lime */
 :root {
   color-scheme: light;
-  --bg: #fffaf2;
-  --surface: #fffef9;
-  --sunken: #f5ece2;
-  --hover: #f9e9da;
-  --ink: #322019;
-  --ink-2: #5f483b;
-  --ink-3: #735c4f;
-  --line: #eadfd4;
-  --line-strong: #d7c5b4;
-  --field: #907c6c;
-  --brand: #ae3d19;
-  --brand-hover: #893013;
+  --bg: #f7f9f5;
+  --surface: #ffffff;
+  --sunken: #e9efe8;
+  --hover: #dfece5;
+  --ink: #132c24;
+  --ink-2: #3d524a;
+  --ink-3: #55675f;
+  --line: #dce5de;
+  --line-strong: #c4d3ca;
+  --field: #76867c;
+  --brand: #11543f;
+  --brand-hover: #0b3d30;
   --on-brand: #ffffff;
-  --brand-text: #903619;
-  --brand-soft: #fae6d7;
-  --intro-bg: #fae6d2;
-  --intro-ink: #45271d;
-  --illustration: url(#paprika-light);
+  --brand-text: #124d39;
+  --brand-soft: #dceee0;
+  --intro-bg: #103f32;
+  --intro-ink: #f7faf0;
+  --intro-muted: #d3e4d6;
+  --intro-accent: #daf994;
   --veg: #177146;
   --nonveg: #a82337;
   --egg: #8d5600;
@@ -29,12 +30,12 @@
   --warn-soft: #fff0cd;
   --danger: #ab183b;
   --danger-soft: #ffeaee;
-  --focus: #823210;
+  --focus: #0d6749;
   --chilli: #b22f3e;
-  --disabled-bg: #f2e9df;
-  --disabled-ink: #715d50;
-  --shadow: 0 3px 9px #38220a08;
-  --shadow-lg: 0 20px 64px #331d0f24;
+  --disabled-bg: var(--sunken);
+  --disabled-ink: var(--ink-3);
+  --shadow: 0 3px 9px #0b352108;
+  --shadow-lg: 0 20px 64px #09271d24;
   --r-sm: 0.45rem;
   --r-md: 0.5rem;
   --r-lg: 0.75rem;
@@ -49,24 +50,22 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #1f1713;
-  --surface: #2d221c;
-  --sunken: #382b24;
-  --hover: #4c3225;
-  --ink: #fff4e8;
-  --ink-2: #efdbcb;
-  --ink-3: #d1b9a8;
-  --line: #4e3b31;
-  --line-strong: #715346;
-  --field: #b09886;
-  --brand: #ffa57a;
-  --brand-hover: #ffc397;
-  --on-brand: #3e1606;
-  --brand-text: #ffb793;
-  --brand-soft: #532f20;
-  --intro-bg: #402c20;
-  --intro-ink: #fff3e4;
-  --illustration: url(#paprika-dark);
+  --bg: #101b17;
+  --surface: #192821;
+  --sunken: #20372a;
+  --hover: #294735;
+  --ink: #eff5ea;
+  --ink-2: #d2e1d6;
+  --ink-3: #b3cabc;
+  --line: #32473c;
+  --line-strong: #526f60;
+  --field: #89a593;
+  --brand: #d8f694;
+  --brand-hover: #e8fcba;
+  --on-brand: #11291c;
+  --brand-text: var(--brand);
+  --brand-soft: #2a4636;
+  --intro-bg: #1f4738;
   --veg: #82d7a2;
   --nonveg: #ff8c92;
   --egg: #ffc45b;
@@ -77,12 +76,10 @@
   --warn-soft: #43311e;
   --danger: #ff9eae;
   --danger-soft: #512431;
-  --focus: #fdc899;
+  --focus: #d7f9a2;
   --chilli: #ff909b;
-  --disabled-bg: #3d312b;
-  --disabled-ink: #c5ada0;
-  --shadow: 0 6px 18px -10px #12080375;
-  --shadow-lg: 0 20px 80px #0f07036e;
+  --shadow: 0 6px 18px -10px #030f0975;
+  --shadow-lg: 0 20px 80px #020e096e;
 }
 :root {
   --selected-line: color-mix(in srgb, var(--brand) 44%, var(--brand-soft));

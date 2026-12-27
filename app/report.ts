@@ -102,8 +102,8 @@ export function render(s: Summary, rows: Row[], review?: Review) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Genie live evaluation</title>
 <style>
-:root{color-scheme:light dark;--link:#903619;--red:#ab183b;--green:#1c6949;--amber:#754008;--gray:#5f483b;--line:#eadfd4;--bg:#fffaf2;--card:#fffef9;--text:#322019;--focus:#823210}
-@media (prefers-color-scheme:dark){:root{--link:#ffb793;--red:#ff9eae;--green:#95ddac;--amber:#ffd881;--gray:#efdbcb;--line:#4e3b31;--bg:#1f1713;--card:#2d221c;--text:#fff4e8;--focus:#fdc899}}
+:root{color-scheme:light dark;--link:#124d39;--red:#ab183b;--green:#1c6949;--amber:#754008;--gray:#3d524a;--line:#dce5de;--bg:#f7f9f5;--card:#fff;--text:#132c24;--focus:#0d6749}
+@media (prefers-color-scheme:dark){:root{--link:#d8f694;--red:#ff9eae;--green:#95ddac;--amber:#ffd881;--gray:#d2e1d6;--line:#32473c;--bg:#101b17;--card:#192821;--text:#eff5ea;--focus:#d7f9a2}}
 *{box-sizing:border-box}html{font-size:100%}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.55 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:70rem;margin:0 auto;padding:1.5rem 1rem 3rem}h1{font:600 1.75rem/1.2 Georgia,"Fraunces",serif;letter-spacing:-.01em;margin:0 0 .25rem}a{color:var(--link);text-underline-offset:.2em}:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .meta,small,summary{color:var(--gray);font-size:.875rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));gap:.75rem;margin:1.25rem 0}

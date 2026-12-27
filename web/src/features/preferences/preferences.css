@@ -10,7 +10,7 @@ dialog {
   box-shadow: var(--shadow-lg);
 }
 dialog::backdrop {
-  background: #24140c80;
+  background: #061b1380;
   backdrop-filter: blur(8px);
 }
 dialog {

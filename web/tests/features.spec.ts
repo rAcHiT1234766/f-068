@@ -207,14 +207,18 @@ test("the theme switch overrides the system setting and is remembered", async ({
   await signIn(page);
   expect(await theme(page)).toBe("light");
   const firstAdd = page.locator(".dish .add").first();
-  await expect(firstAdd).toHaveCSS("background-color", "rgb(174, 61, 25)");
+  const panel = page.locator('.discover[data-home="true"]');
+  const activeMode = panel.locator('.modes [aria-pressed="true"]');
+  await expect(panel).toHaveCSS("background-color", "rgb(16, 63, 50)");
+  await expect(activeMode).toHaveCSS("color", "rgb(218, 249, 148)");
+  await expect(firstAdd).toHaveCSS("background-color", "rgb(17, 84, 63)");
   await expect(page.locator("body")).toHaveCSS(
     "background-color",
-    "rgb(255, 250, 242)",
+    "rgb(247, 249, 245)",
   );
   await expect(
     page.locator('meta[name="theme-color"]').first(),
-  ).toHaveAttribute("content", "#fffaf2");
+  ).toHaveAttribute("content", "#f7f9f5");
   const preferences = page.getByRole("button", {
     name: "Profile and preferences",
   });
@@ -231,11 +235,13 @@ test("the theme switch overrides the system setting and is remembered", async ({
   expect(await theme(page)).toBe("dark");
   await expect(
     page.locator('meta[name="theme-color"]').first(),
-  ).toHaveAttribute("content", "#1f1713");
-  await expect(firstAdd).toHaveCSS("background-color", "rgb(255, 165, 122)");
+  ).toHaveAttribute("content", "#101b17");
+  await expect(panel).toHaveCSS("background-color", "rgb(31, 71, 56)");
+  await expect(activeMode).toHaveCSS("color", "rgb(218, 249, 148)");
+  await expect(firstAdd).toHaveCSS("background-color", "rgb(216, 246, 148)");
   await expect(page.locator("body")).toHaveCSS(
     "background-color",
-    "rgb(31, 23, 19)",
+    "rgb(16, 27, 23)",
   );
 
   // The system setting can't override an explicit choice.
