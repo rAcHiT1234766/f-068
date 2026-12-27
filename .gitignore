@@ -29,5 +29,9 @@ evals/runs/
 /.local/
 /*.zip
 
+# Local Neon project link and Codex MCP settings
+/.neon
+/.codex/config.toml
+
 # Local copies used by earlier releases
 /evidence/
