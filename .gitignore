@@ -6,7 +6,9 @@
 .env.*
 !.env.example
 !.env.test.example
-deploy.env
+*.env
+*.key
+*.pem
 data/*
 *.log
 *.py[cod]
@@ -15,6 +17,7 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+coverage/
 *.local.*
 Twiggy-Genie-Codex-Master-Prompt.md
 evals/runs/

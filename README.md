@@ -19,13 +19,13 @@ Start the service before opening the local links. MCP requires a bearer token. F
 
 ## Run locally
 
-**Fresh installation** — use Node.js 24.7 or newer in the 24.x series, npm, and PostgreSQL. Verified locally with Node 24.22.1, npm 11.19.1, PostgreSQL 18.6, MCP TypeScript SDK 1.32.2 and Playwright 1.65.1. The optional model adapter uses Python 3.12 and google-genai 2.20.0. The container example uses PostgreSQL 17.
+**Fresh installation** — use Node.js 24.7 or newer in the 24.x series, npm, and PostgreSQL. The current checks use Node 24, PostgreSQL 17 and Chromium. The [npm manifest](package.json) pins the MCP SDK and Playwright. For the optional model adapter, use Python 3.12 and the [runtime requirements](requirements.txt).
 
 Copy the sample configuration with `Copy-Item .env.example .env` in PowerShell or `cp .env.example .env` in a POSIX shell. Set POSTGRES_PASSWORD to a newly generated local database password and replace YOUR_LOCAL_PASSWORD in DATABASE_URL with the same password, URL-encoded. Alternatively use an existing empty PostgreSQL database with schema creation rights and omit the Docker command.
 
 ```sh
 docker compose up -d --wait postgres
-npm ci
+npm ci --ignore-scripts
 npm run migrate
 npm run seed -- --download
 npm run build
@@ -197,6 +197,23 @@ Every feature below has automated tests. The ones that involve Gemini were also 
 
 ## Checks and measured results
 
+### Continuous integration
+
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests, pushes to `main` and manual dispatch. It uses a disposable PostgreSQL database, downloads the catalogue and checks its digest, tests order recovery across a restart, then runs the MCP client and Chromium tests against the Docker image. Python checks run separately with mocked provider responses. No Gemini key or deployment credentials are needed.
+
+| Local command | What it checks |
+| --- | --- |
+| `npm run check` | ESLint, Prettier, TypeScript and the production build |
+| `npm run check:repo` | Local Markdown links and accidental inclusion of private or generated paths in Git. Run this in a Git checkout. |
+| `npm audit --audit-level=high` | The npm dependency tree. High and critical findings fail CI. |
+| `python -m pip_audit --local --strict` | Known advisories for the installed Python packages in the active virtual environment |
+
+Install the Python checks in a virtual environment with `python -m pip install -r requirements-dev.txt` or `uv pip install -r requirements-dev.txt`. Run `ruff check app/provider.py tests/test_provider.py`, `ruff format --check app/provider.py tests/test_provider.py` and `python -m pytest -q tests/test_provider.py`.
+
+[Dependabot](.github/dependabot.yml) checks npm, Python, Docker, Compose and GitHub Actions every week. Review dependency changes and the CI results before merging. Keep the npm lockfile with its manifest.
+
+### Database and browser tests
+
 Create an isolated migrated database ending in _test. Tests intentionally modify fixture rows there. With local Compose run `docker compose exec postgres createdb -U postgres twiggy_test`. Set DATABASE_URL to the test URI for both migration and tests in a separate shell.
 
 ```powershell
@@ -211,10 +228,12 @@ DATABASE_URL=postgresql://postgres:YOUR_LOCAL_PASSWORD@127.0.0.1:5432/twiggy_tes
 DATABASE_URL=postgresql://postgres:YOUR_LOCAL_PASSWORD@127.0.0.1:5432/twiggy_test npm test
 ```
 
-For repeated runs, copy `.env.test.example` to `.env.test` and set the test database URL. The migration command still needs the explicit test URL shown above. Use `npm run lint`, `npm run build` and `npx prettier --check "app/**/*.ts" shared scripts tests web/src web/tests web/index.html evals/run.ts`. With the production build running, install Chromium via `npx playwright install chromium` and run `npm run browser`. Run `npm run cleanup` to remove expired sandbox accounts without active sessions.
+For repeated runs, copy `.env.test.example` to `.env.test` and set the test database URL. The migration command still needs the explicit test URL shown above. The Node tests read the catalogue ZIP from `data/`. Use the [installation steps](#run-locally) to download it. With the production build running, install Chromium via `npx playwright install chromium --only-shell` and run `npm run browser`. Run `npm run cleanup` to remove expired sandbox accounts without active sessions.
 
-- **49 Node tests** include three standalone menu tests and 46 backend checks. Database tests use isolated PostgreSQL and the v1 catalogue. The suite covers real HTTP calls, scripted model turns, user isolation, dietary and budget checks, transaction races, concurrent approvals, stale replies, cancellation, tracking, contaminated catalogue entries, Hinglish, meal ranking, repeat orders, removable limits and the evaluation report.
-- **Restart and SDK checks passed**. Run `node --env-file=.env scripts/restart.ts` for the process restart journey and `python -m pytest -q tests/test_provider.py` with pytest and the optional SDK installed for the three mocked adapter tests, including the stalled-round retry. Ruff 0.17.2 checked the Python files.
+### Recorded results
+
+- **51 Node tests** include three standalone menu tests, two repository checks and 46 backend checks. Database tests use isolated PostgreSQL and the v1 catalogue. The suite covers real HTTP calls, scripted model turns, user isolation, dietary and budget checks, transaction races, concurrent approvals, stale replies, cancellation, tracking, contaminated catalogue entries, Hinglish, meal ranking, repeat orders, removable limits and the evaluation report.
+- **Restart and SDK checks passed**. Run `node --env-file=.env.test scripts/restart.ts` with the isolated, seeded database and evaluation tokens enabled. The three mocked adapter tests include the stalled-round retry.
 - **MCP Inspector passed** on 22 December 2026. Without credentials the endpoint returned 401. With a token, Inspector listed all eight tools and its strict schema-portability check reported no problems. Its search returned the same four dish IDs. It was refused a peanut dish with ALLERGEN_CONFLICT, then added a safe dish and got a ₹272 preview. It placed the order, was refused the reused confirmation with CONFIRMATION_INVALID, then tracked and cancelled the order.
 - **Real MCP client passed** all eight schemas and the expected four search IDs D2114, D2421, D0618 and D1815. D2114 was first at ₹272 and 19 minutes. Two parallel placements produced one order and one rejection. The high-value and isolation checks passed.
 - **42 Chromium cases** cover 21 scenarios at 390×844 and 1440×900. They exercise the checkout journey, voice controls, accessibility, menu and account features, and network recovery. The voice tests simulate browser speech and model availability. The delayed connection test also simulates availability. Neither requires a Gemini key. Playwright writes checkout screenshots to its test output directory. The screenshots in `docs/screenshots/` are curated separately.
