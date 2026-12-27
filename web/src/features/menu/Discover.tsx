@@ -1,6 +1,6 @@
 import type { Limits } from "../../../../shared/contracts.ts";
-import type { ReactNode } from "react";
-import { Check, Flame, Leaf, Timer, MessageCircle, Search } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Check, ChevronDown, Flame, Leaf, Timer, Search } from "lucide-react";
 import { Action } from "../../components/ui/Action.tsx";
 import type { OrderSession } from "../../hooks/useOrderSession.ts";
 import type { VoiceControls } from "../chat/useVoiceControls.tsx";
@@ -16,7 +16,7 @@ const starters: [string, string, Limits, typeof Flame][] = [
     Flame,
   ],
   ["Mild & Jain-friendly", "Spice 0–2", { diet: "jain", max_spice: 2 }, Leaf],
-  ["Within 25 min", "Quick picks", { max_eta_minutes: 25 }, Timer],
+  ["Within 25 min", "Fast delivery", { max_eta_minutes: 25 }, Timer],
 ];
 export function Discover({
   state,
@@ -66,12 +66,19 @@ export function Discover({
     stale,
   } = state;
   const { dictation } = voice;
+  const [picksOpen, setPicksOpen] = useState(false);
+  function chooseMode(searchMenu: boolean) {
+    setPicksOpen(false);
+    switchMode(searchMenu);
+  }
   return (
     <div className="discover" data-home={view === "home"}>
       {view === "home" && <div className="meal-print" aria-hidden />}
       <div className="intro">
         <h1 id="genie-title" tabIndex={-1}>
-          What are you craving?
+          <label htmlFor={asking ? "composer" : "menu-search"}>
+            What are you craving?
+          </label>
         </h1>
       </div>
       <div className="finder">
@@ -86,25 +93,17 @@ export function Discover({
                   ? "Genie is offline. Choose Search menu to find dishes."
                   : undefined
             }
-            onClick={() => switchMode(false)}
+            onClick={() => chooseMode(false)}
           >
-            {asking ? (
-              <Check size={17} aria-hidden />
-            ) : (
-              <MessageCircle size={17} aria-hidden />
-            )}
+            <Check size={16} aria-hidden />
             Ask Genie
           </Action>
           <Action
             aria-pressed={!asking}
             disabled={loading}
-            onClick={() => switchMode(true)}
+            onClick={() => chooseMode(true)}
           >
-            {!asking ? (
-              <Check size={17} aria-hidden />
-            ) : (
-              <Search size={17} aria-hidden />
-            )}
+            <Check size={16} aria-hidden />
             Search menu
           </Action>
         </div>
@@ -118,23 +117,22 @@ export function Discover({
               showMenu(query);
             }}
           >
-            <div className="query-field">
-              <label htmlFor="menu-search">Search menu</label>
-              <input
-                type="search"
-                id="menu-search"
-                aria-label="Search menu"
-                value={query}
-                // A late /ready response must not replace a focused search field.
-                onFocus={() => search(true)}
-                onChange={(e) => setQuery(e.target.value)}
-                maxLength={120}
-                placeholder="Dish, restaurant or cuisine"
-                enterKeyHint="search"
-              />
-            </div>
+            <input
+              type="search"
+              id="menu-search"
+              aria-label="Search menu"
+              value={query}
+              // A late /ready response must not replace a focused search field.
+              onFocus={() => search(true)}
+              onChange={(e) => setQuery(e.target.value)}
+              maxLength={120}
+              placeholder="Dish, restaurant, cuisine"
+              enterKeyHint="search"
+            />
             <Action
-              className="primary"
+              className="primary icon"
+              aria-label="Search"
+              title="Search"
               disabled={loading || !catalog}
               reason={
                 !catalog
@@ -142,7 +140,7 @@ export function Discover({
                   : undefined
               }
             >
-              Search
+              <Search size={20} aria-hidden />
             </Action>
           </form>
         ) : (
@@ -158,14 +156,22 @@ export function Discover({
 
       {live === false && !offline && !stale && (
         <small className="offline">
-          Genie chat is offline. You can search the menu and order.{" "}
+          Genie chat is offline.
           <button className="text" onClick={retryGenie}>
             Retry Genie
           </button>
         </small>
       )}
       <div className="menu-tools">
-        <div className="shortcuts">
+        <button
+          className="show-picks"
+          aria-expanded={picksOpen}
+          aria-controls="quick-picks"
+          onClick={() => setPicksOpen(!picksOpen)}
+        >
+          Quick picks <ChevronDown size={16} aria-hidden />
+        </button>
+        <div className="shortcuts" id="quick-picks">
           {starters.map(([title, note, rules, Icon]) => (
             <Action
               key={title}
@@ -176,9 +182,10 @@ export function Discover({
                   ? "Wait for your session to load. If it fails, choose Refresh."
                   : undefined
               }
-              onClick={() =>
-                turn(title, { action: "explore", order_constraints: rules })
-              }
+              onClick={() => {
+                setPicksOpen(false);
+                turn(title, { action: "explore", order_constraints: rules });
+              }}
             >
               <Icon size={17} aria-hidden />
               <span>

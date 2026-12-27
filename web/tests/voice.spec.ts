@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { openQuickPicks } from "./quickPicks.ts";
 
 // A scripted recognition engine: real browsers need a microphone and a speech service.
 function fakeSpeech(page: Page, mode: "say" | "deny" | "none", words = "") {
@@ -148,6 +149,7 @@ test("search and checkout are silent until Listen is pressed, even after the old
     localStorage.setItem("twiggy-read-aloud", "1"),
   );
   await signUp(page);
+  await openQuickPicks(page);
   await page.getByRole("button", { name: /^Spicy veg under/ }).click();
   const listen = page.getByRole("button", {
     name: "Listen to Genie’s reply",
@@ -215,6 +217,7 @@ test("opt-in reads only new order summaries and a spoken yes cannot confirm chec
   await page.getByRole("button", { name: "Profile and preferences" }).click();
   await expect(preference).toBeChecked();
   await page.keyboard.press("Escape");
+  await openQuickPicks(page);
   await page.getByRole("button", { name: /^Spicy veg under/ }).click();
   await expect(
     page.getByRole("button", { name: "Listen to Genie’s reply", exact: true }),

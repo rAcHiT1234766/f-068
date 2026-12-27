@@ -6,9 +6,6 @@
     --inset: 1.55rem;
   }
   @container menu (min-width: 55.01rem) {
-    .intro h1 {
-      margin-bottom: 1rem;
-    }
     .discover .meal-print {
       width: min(29%, 18rem);
     }
@@ -68,18 +65,6 @@
   :root {
     --gutter: 0.65rem;
   }
-  .modes button {
-    padding-inline: 0.25rem;
-  }
-  .modes button svg:not(.lucide-check) {
-    display: none;
-  }
-  .search .query-field {
-    flex-basis: 100%;
-  }
-  .search button {
-    width: 100%;
-  }
   dialog {
     width: calc(100% - 0.625rem);
     max-width: 100%;
@@ -125,9 +110,6 @@
   }
   .track-head {
     gap: 0.375rem;
-  }
-  .tools {
-    margin: 0;
   }
   .cart .line .food-art {
     display: none;

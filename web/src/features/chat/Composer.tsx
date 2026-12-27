@@ -17,31 +17,24 @@ export function Composer({
   const { dictation, voiced, compose, draft } = voice;
   return (
     <div className="composer">
-      <div className="query-field">
-        <label htmlFor="composer">Message Genie</label>
-        <textarea
-          id="composer"
-          aria-label="Message Genie"
-          rows={1}
-          placeholder="Dosa under ₹300"
-          maxLength={1500}
-          value={draft}
-          onChange={(e) => {
-            voiced.current = false;
-            compose(e.target.value);
-          }}
-          onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing
-            ) {
-              e.preventDefault();
-              send();
-            }
-          }}
-        />
-      </div>
+      <textarea
+        id="composer"
+        aria-label="Message Genie"
+        rows={1}
+        placeholder="Dosa under ₹300"
+        maxLength={1500}
+        value={draft}
+        onChange={(e) => {
+          voiced.current = false;
+          compose(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            send();
+          }
+        }}
+      />
       <div className="tools">
         {engine && (
           <Action

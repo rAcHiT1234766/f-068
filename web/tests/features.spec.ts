@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
+import { openQuickPicks } from "./quickPicks.ts";
 
 const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const headers = { "X-Twiggy": "1" };
@@ -76,6 +77,63 @@ test("Discover and Full menu keep the food rules and navigation accessible", asy
   await expect(discover).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("No peanut", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Sort by")).toHaveCount(0);
+});
+
+test("search and Genie keep separate drafts while quick picks adapt to the available space", async ({
+  page,
+}) => {
+  await page.route("**/ready", (route) =>
+    route.fulfill({ json: { ready: true, model: "test" } }),
+  );
+  await signIn(page);
+  const message = page.getByLabel("Message Genie");
+  await message.fill("Something mild");
+  const picks = page.getByRole("button", { name: "Quick picks" });
+  const spicy = page.getByRole("button", { name: /^Spicy veg under/ });
+  const compact = page.viewportSize()!.width < 640;
+  await expect(picks).toBeVisible({ visible: compact });
+  await expect(spicy).toBeVisible({ visible: !compact });
+  await openQuickPicks(page);
+  await expect(spicy).toBeVisible();
+  await page.getByRole("button", { name: "Search menu" }).click();
+  await expect(spicy).toBeVisible({ visible: !compact });
+  const search = page.getByRole("searchbox", { name: "Search menu" });
+  await expect(search).toBeFocused();
+  await search.fill("paneer");
+  await page.getByRole("button", { name: "Ask Genie" }).click();
+  await expect(message).toBeFocused();
+  await expect(message).toHaveValue("Something mild");
+  await page.getByRole("button", { name: "Search menu" }).click();
+  await expect(search).toHaveValue("paneer");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.locator("#results-title")).toBeFocused();
+  await expect(page.locator(".dish").first()).toContainText(/paneer/i);
+});
+
+test("opening a dish explanation leaves the other cards at their own height", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page);
+  const dishes = page.locator(".dish:has(.why)");
+  await expect(dishes.nth(2)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const heights = () =>
+    dishes.evaluateAll((cards) =>
+      cards.slice(0, 3).map((card) => card.getBoundingClientRect().height),
+    );
+  const before = await heights();
+  const first = dishes.first().locator("summary");
+  await first.focus();
+  await first.press("Space");
+  await expect(dishes.first().locator(".why ul")).toBeVisible();
+  await expect(page.locator(".why[open]")).toHaveCount(1);
+  const after = await heights();
+  expect(after[0]).toBeGreaterThan(before[0]);
+  expect(after.slice(1)).toEqual(before.slice(1));
+  await first.press("Enter");
+  await expect(page.locator(".why[open]")).toHaveCount(0);
+  expect(await heights()).toEqual(before);
 });
 
 test("the empty cart can reopen immediately and filters preview the typed search", async ({
@@ -203,6 +261,7 @@ test("limit chips show the temporary limits and remove one at a time", async ({
   page,
 }) => {
   await signIn(page);
+  await openQuickPicks(page);
   await page.getByRole("button", { name: /^Spicy veg under ₹300/ }).click();
   const limits = page.getByRole("group", { name: "Limits for this order" });
   // Vegetarian, no peanut and ₹500 are saved preferences: never removable here.
@@ -232,6 +291,7 @@ test("limit chips show the temporary limits and remove one at a time", async ({
       "dosa for lunch",
     );
   }
+  await openQuickPicks(page);
   await page.getByRole("button", { name: /^Spicy veg under/ }).click();
   await expect(page.locator("#reply")).toBeFocused();
 
@@ -267,6 +327,7 @@ test("Genie compares the visible picks and finds cheaper options without a cart 
   page,
 }) => {
   await signIn(page);
+  await openQuickPicks(page);
   await page.getByRole("button", { name: /^Within 25 min/ }).click();
   const picks = page.locator("#reply .dish");
   await expect(picks).toHaveCount(3);
@@ -359,6 +420,7 @@ test("the cart stays reachable after the notice clears and a new limit still nee
   await page
     .getByRole("button", { name: "Create account", exact: true })
     .click();
+  await openQuickPicks(page);
   const preset = page.getByRole("button", { name: /^Spicy veg under/ });
   await expect(preset).toContainText("Within 30 min");
   await preset.click();

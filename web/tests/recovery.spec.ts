@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
+import { openQuickPicks } from "./quickPicks.ts";
 
 async function diner(page: Page) {
   const signup = await page.request.post("/api/auth/signup", {
@@ -156,6 +157,7 @@ test("recovering a lost confirmation response reads the placed order exactly onc
 }) => {
   await diner(page);
   await page.goto("/");
+  await openQuickPicks(page);
   await page.getByRole("button", { name: /^Spicy veg under/ }).click();
   await page
     .getByRole("button", { name: /^Add Mysore/ })
